@@ -61,7 +61,7 @@ async function pdf(reportId: string) {
     image =
       "data:image/png;base64," + (await readFile(file)).toString("base64");
   }
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
   try {
     const context = await browser.newContext({
       serviceWorkers: "block",

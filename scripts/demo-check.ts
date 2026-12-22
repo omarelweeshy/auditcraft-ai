@@ -45,7 +45,7 @@ if (server)
     server.listen(3201, "127.0.0.1", resolve),
   );
 const url = process.env.DEMO_URL ?? "http://127.0.0.1:3201";
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
 const checks: string[] = [];
 try {
   const context = await browser.newContext({

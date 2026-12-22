@@ -18,7 +18,7 @@ for (const suffix of [
 ])
   assert.equal((await fetch(base + "/api/" + suffix)).status, 401);
 checks.push("Unauthenticated HTML, PDF and screenshot access denied");
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 const errors: string[] = [];
 page.on("pageerror", (e) => errors.push(e.message));

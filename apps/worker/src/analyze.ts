@@ -26,7 +26,7 @@ export async function analyze(
   cancel: () => Promise<void>,
 ) {
   assertNoLocalBypass(process.env);
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
   const context = await browser.newContext({
     serviceWorkers: "block",
     acceptDownloads: false,

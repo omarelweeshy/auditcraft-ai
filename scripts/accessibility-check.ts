@@ -6,7 +6,7 @@ try {
 } catch {
   /* Runtime env. */
 }
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
 const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
 const base = process.env.APP_URL ?? "http://localhost:3100";
 try {

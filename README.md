@@ -87,6 +87,7 @@ npm test
 npm run typecheck
 npm run lint
 npm run build
+# To use an installed Chrome instead of the pinned Playwright browser: $env:BROWSER_CHANNEL="chrome"
 # With the local complete stack and a reachable worker health endpoint:
 npm run test:integration
 npm run test:browser

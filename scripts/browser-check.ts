@@ -6,7 +6,7 @@ try {
 } catch {
   /* CI supplies env. */
 }
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
 const context = await browser.newContext({
   viewport: { width: 1500, height: 1100 },
 });
