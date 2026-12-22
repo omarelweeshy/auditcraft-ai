@@ -3,7 +3,7 @@ import ipaddr from "ipaddr.js";
 export class SafeError extends Error {
   constructor(
     public code: string,
-    message = "The operation could not be completed safely.",
+    message = "Something went wrong. Please try again.",
   ) {
     super(message);
   }
@@ -117,7 +117,7 @@ export function safeFailure(error: unknown) {
     : {
         code: "PROCESSING_FAILED",
         message:
-          "Processing stopped. Your saved evidence is preserved. Retry the audit or inspect the local worker logs.",
+          "The audit stopped. What was collected is saved. Please retry.",
       };
 }
 export const escapeHtml = (s: unknown) =>

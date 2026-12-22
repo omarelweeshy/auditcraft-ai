@@ -26,16 +26,12 @@ try {
   await page.goto(base);
   await page.getByLabel("Workspace password").fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Open workspace" }).click();
-  await page
-    .getByRole("heading", { name: "A little clarity. A better proposal." })
-    .waitFor();
+  await page.getByRole("heading", { name: "Overview" }).waitFor();
   await page.getByRole("button", { name: "Prospects", exact: true }).click();
   await page
     .getByRole("button", { name: /Fieldwork \/ failed demonstration/ })
     .click();
-  await page
-    .getByRole("heading", { name: "This audit stopped before review." })
-    .waitFor();
+  await page.getByRole("heading", { name: "This audit failed." }).waitFor();
   await page.getByRole("tab", { name: "Timeline", exact: true }).click();
   await page.getByText("Seeded failure example.", { exact: false }).waitFor();
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -54,7 +50,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .frameLocator("iframe")
-    .getByRole("heading", { name: "Small improvements.", exact: false })
+    .getByRole("heading", { name: "Website review", exact: false })
     .waitFor();
   assert.ok(
     await page
@@ -71,9 +67,7 @@ try {
   await page.getByRole("tab", { name: "Review", exact: false }).click();
   await page.getByLabel("Finding title").waitFor();
   const before = await page.locator(".finding-item").count();
-  await page
-    .getByRole("button", { name: "Add manual finding", exact: false })
-    .click();
+  await page.getByRole("button", { name: "Add finding", exact: false }).click();
   await page
     .getByRole("status")
     .filter({ hasText: "Manual finding added" })

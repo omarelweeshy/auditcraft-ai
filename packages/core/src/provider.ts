@@ -10,25 +10,96 @@ export interface ExplanationProvider {
   name: string;
   generate(context: ProviderContext): Promise<unknown[]>;
 }
+// What each check means and how to fix it, in plain words. Checks without an entry use the fallback.
+const advice: Record<string, [problem: string, fix: string]> = {
+  "Images must have alternative text": [
+    "An image has no text description.",
+    "Add a short description to every image.",
+  ],
+  "<html> element must have a lang attribute": [
+    "The page does not say which language it is in.",
+    "Add the language to the page.",
+  ],
+  "Heading levels should only increase by one": [
+    "The headings skip a level.",
+    "Put the headings in order, without gaps.",
+  ],
+  "Heading order": [
+    "The headings skip a level.",
+    "Put the headings in order, without gaps.",
+  ],
+  "Zooming and scaling must not be disabled": [
+    "Visitors cannot zoom in on a phone.",
+    "Remove the setting that blocks zoom.",
+  ],
+  "Zoom restrictions": [
+    "Visitors cannot zoom in on a phone.",
+    "Remove the setting that blocks zoom.",
+  ],
+  "All page content should be contained by landmarks": [
+    "Some content sits outside the main parts of the page.",
+    "Move it into the header, the main area or the footer.",
+  ],
+  "Page title": ["The page has no title.", "Write a short, clear title."],
+  "Meta description": [
+    "The page has no description for search results.",
+    "Write one or two sentences that describe the page.",
+  ],
+  "Canonical URL": [
+    "The page does not name its main address.",
+    "Add a canonical link to the page.",
+  ],
+  "Main heading": [
+    "The page does not have one clear main heading.",
+    "Use one main heading that says what the page is about.",
+  ],
+  "Open Graph metadata": [
+    "Shared links have no title or picture of their own.",
+    "Add a title, a description and an image for sharing.",
+  ],
+  "Structured data": [
+    "Search engines get no extra details about the business.",
+    "Add structured data for the business.",
+  ],
+  "Horizontal mobile overflow": [
+    "On a phone, the page is wider than the screen.",
+    "Make every section fit the width of the screen.",
+  ],
+  "Small interactive targets": [
+    "Some buttons and links are too small to tap.",
+    "Make them bigger and leave space between them.",
+  ],
+};
+const relevance: Record<Evidence["category"], string> = {
+  Performance: "People leave pages that load slowly.",
+  Accessibility:
+    "People who use a screen reader, a keyboard or zoom may get stuck here.",
+  SEO: "Search engines use this to understand and show the page.",
+  "Mobile experience": "This makes the page hard to use on a phone.",
+  "Technical quality": "Broken parts make the site harder to use.",
+  "Security headers":
+    "These settings help browsers protect visitors. A missing one does not mean the site was hacked.",
+};
 export function explain(e: Evidence, order = 0): FindingInput {
+  const [problem, fix] = advice[e.check] ?? [
+    e.category === "Security headers"
+      ? `The ${e.check} setting is missing.`
+      : `We found: ${e.observed}. Expected: ${e.expected}.`,
+    e.category === "Security headers"
+      ? "Ask your developer or hosting company to add it."
+      : "Fix this, then run the check again.",
+  ];
   return {
     title: e.check,
     category: e.category,
     severity: e.severity,
     confidence: e.confidence,
-    explanation: `The captured page returned: ${e.observed}. The check expects: ${e.expected}.`,
-    businessRelevance:
-      e.category === "Accessibility"
-        ? "This may create barriers for people using assistive technology. Confirm the impact through manual testing."
-        : e.category === "Security headers"
-          ? "Response configuration can affect browser protections. A missing header does not demonstrate compromise."
-          : "This is an opportunity to improve the clarity, usability or delivery of the inspected page. Business impact requires separate validation.",
-    recommendation: `Review ${e.check.toLowerCase()} on the referenced page. ${e.expected}. Re-test after implementation.`,
+    explanation: problem,
+    businessRelevance: relevance[e.category],
+    recommendation: fix,
     effort: "Needs scoping",
     evidenceIds: [e.id],
-    assumptions: [
-      "Implementation effort depends on access to the website and its underlying platform.",
-    ],
+    assumptions: ["The effort depends on how the website was built."],
     aiGenerated: true,
     reviewerNotes: "",
     order,

@@ -26,7 +26,9 @@ export async function analyze(
   cancel: () => Promise<void>,
 ) {
   assertNoLocalBypass(process.env);
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
+  const browser = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL,
+  });
   const context = await browser.newContext({
     serviceWorkers: "block",
     acceptDownloads: false,
@@ -113,10 +115,7 @@ export async function analyze(
   };
   const urls = [fixtureOrigin + "/"];
   try {
-    await stage(
-      "ROBOTS",
-      "Controlled robots policy permits the four fixture pages. No external requests are made.",
-    );
+    await stage("ROBOTS", "The robots file allows these pages.");
     for (let i = 0; i < Math.min(depth, limits.maxPages, urls.length); i++) {
       await cancel();
       const url = urls[i];
@@ -147,7 +146,7 @@ export async function analyze(
           /* Coverage explicitly disclosed below. */
         }
       });
-      await stage("DESKTOP", `Capturing desktop page ${i + 1}.`);
+      await stage("DESKTOP", `Desktop screenshot of page ${i + 1}.`);
       const res = await page.goto(url, { waitUntil: "load", timeout: 10000 });
       await page.evaluate(async () => {
         for (
@@ -184,10 +183,7 @@ export async function analyze(
             /* Only allow fixture routes. */
           }
         }
-      await stage(
-        "PERFORMANCE",
-        `Collecting local lab signals for page ${i + 1}.`,
-      );
+      await stage("PERFORMANCE", `Measuring the speed of page ${i + 1}.`);
       const perf = await page.evaluate(() => ({
         paint:
           performance.getEntriesByName("first-contentful-paint")[0]
@@ -269,7 +265,7 @@ export async function analyze(
         "Inventory only; in-memory transfer is not real network page weight",
         true,
       );
-      await stage("ACCESSIBILITY", `Running axe-core on page ${i + 1}.`);
+      await stage("ACCESSIBILITY", `Checking accessibility on page ${i + 1}.`);
       const axe = await new AxeBuilder({ page }).analyze();
       for (const violation of axe.violations)
         add(
@@ -308,7 +304,7 @@ export async function analyze(
         dom.headingSkips === 0,
         { deduction: 8 },
       );
-      await stage("SEO", `Inspecting metadata and structure on page ${i + 1}.`);
+      await stage("SEO", `Checking the content of page ${i + 1}.`);
       for (const [check, observed, expected, passed] of [
         [
           "Page title",
@@ -385,10 +381,7 @@ export async function analyze(
         "0 unavailable fixture routes",
         broken.length === 0,
       );
-      await stage(
-        "HEADERS",
-        `Inspecting response configuration on page ${i + 1}.`,
-      );
+      await stage("HEADERS", `Checking the server settings of page ${i + 1}.`);
       const headers = res?.headers() ?? {};
       for (const header of [
         "strict-transport-security",
@@ -407,7 +400,7 @@ export async function analyze(
           Boolean(headers[header]),
           { severity: "low", deduction: 8 },
         );
-      await stage("MOBILE", `Capturing mobile page ${i + 1}.`);
+      await stage("MOBILE", `Mobile screenshot of page ${i + 1}.`);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(150);
       await page.screenshot({

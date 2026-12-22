@@ -173,8 +173,7 @@ export default function Workspace() {
       setAuth("in");
     });
   }
-  if (auth === "loading")
-    return <div className="loading">AuditCraft / Opening your workspace…</div>;
+  if (auth === "loading") return <div className="loading">Loading…</div>;
   if (auth === "out")
     return (
       <main className="login">
@@ -183,41 +182,37 @@ export default function Workspace() {
             a<span>c</span>
             <small>AUDITCRAFT AI</small>
           </div>
-          <p className="eyebrow">THE EVIDENCE-LED CONSULTANCY WORKSPACE</p>
           <h1>
-            See the detail.
+            Find what to fix.
             <br />
-            Make the case.
+            Send the proposal.
           </h1>
           <p>
-            Turn measurable website observations into a thoughtful,
-            human-approved proposal.
+            AuditCraft checks a website and lists the problems. You approve what
+            goes in the proposal.
           </p>
           <div className="login-grid">
             <span>
               01
               <br />
-              Collect evidence
+              Check
             </span>
             <span>
               02
               <br />
-              Apply judgment
+              Review
             </span>
             <span>
               03
               <br />
-              Propose better
+              Propose
             </span>
           </div>
-          <p className="fine">
-            Single-user portfolio MVP · Fictional demo included
-          </p>
+          <p className="fine">Independent project</p>
         </div>
         <form onSubmit={signIn} className="login-form">
-          <p className="eyebrow">YOUR PRIVATE WORKSPACE</p>
-          <h2>Welcome back.</h2>
-          <p>Sign in to review evidence and build your next proposal.</p>
+          <h2>Welcome back</h2>
+          <p>Sign in to your audits.</p>
           <label>
             Workspace password
             <input
@@ -236,10 +231,7 @@ export default function Workspace() {
           <button className="primary" disabled={busy}>
             {busy ? "Signing in…" : "Open workspace ↗"}
           </button>
-          <p className="fine">
-            Use ADMIN_PASSWORD from your local .env file. Credentials are never
-            stored in the browser.
-          </p>
+          <p className="fine">Use ADMIN_PASSWORD from your .env file.</p>
         </form>
       </main>
     );
@@ -265,7 +257,7 @@ export default function Workspace() {
             ac<span>↗</span>
           </span>
           <span>
-            AuditCraft<small>EVIDENCE INTO OPPORTUNITY</small>
+            AuditCraft<small>WEBSITE AUDITS</small>
           </span>
         </button>
         <p className="nav-label">WORKSPACE</p>
@@ -286,15 +278,13 @@ export default function Workspace() {
         </nav>
         <div className="sidebar-note">
           <span className="signal" />
-          DEMO ENVIRONMENT
+          TEST DATA
           <p>
-            Real tools.
+            Real checks,
             <br />
-            Fictional prospects.
+            made-up clients.
           </p>
-          <small>
-            Every conclusion starts with evidence. You make the final call.
-          </small>
+          <small>You approve every finding.</small>
         </div>
         <nav className="bottom-nav">
           <button
@@ -338,7 +328,7 @@ export default function Workspace() {
               className={`status-dot ${dashboard?.worker?.online ? "online" : ""}`}
             />
             {dashboard?.worker?.online ? "Worker online" : "Worker offline"}
-            <span className="top-pill">LOCAL MVP</span>
+            <span className="top-pill">LOCAL</span>
           </div>
         </header>
         <main className="content">
@@ -359,18 +349,11 @@ export default function Workspace() {
             <>
               <div className="page-heading">
                 <div>
-                  <p className="eyebrow">
-                    YOUR NEXT OPPORTUNITY STARTS WITH EVIDENCE
-                  </p>
-                  <h1>
-                    {view === "Overview"
-                      ? "A little clarity. A better proposal."
-                      : "Your prospect notebook."}
-                  </h1>
+                  <h1>{view === "Overview" ? "Overview" : "Prospects"}</h1>
                   <p>
                     {view === "Overview"
-                      ? "Inspect the details, shape the story, and put your expertise to work."
-                      : "A considered workflow from first observation to final conversation."}
+                      ? "Your audits at a glance."
+                      : "Everyone you have checked a website for."}
                   </p>
                 </div>
                 <button
@@ -384,26 +367,26 @@ export default function Workspace() {
                 <Metric
                   label="TOTAL PROSPECTS"
                   value={dashboard?.prospects?.length ?? 0}
-                  note="Your opportunity notebook"
+                  note="In your list"
                 />
                 <Metric
                   label="READY FOR REVIEW"
                   value={reviewing}
-                  note="Waiting for your judgment"
+                  note="Waiting for you"
                   accent
                 />
                 <Metric
                   label="REPORTS CREATED"
                   value={dashboard?.stats?.reports ?? 0}
-                  note="Saved as immutable versions"
+                  note="Saved versions"
                 />
                 <Metric
                   label="AUDITS IN QUEUE"
                   value={queued}
                   note={
                     dashboard?.worker?.online
-                      ? "Worker is connected"
-                      : "Start the worker to process"
+                      ? "Worker is running"
+                      : "Start the worker first"
                   }
                 />
               </div>
@@ -411,23 +394,19 @@ export default function Workspace() {
                 <section className="panel prospects-panel">
                   <div className="section-title">
                     <div>
-                      <p className="eyebrow">THE WORK IN PROGRESS</p>
                       <h2>Recent audits</h2>
                     </div>
                     <span className="muted">{audits.length} runs</span>
                   </div>
                   {!audits.length ? (
                     <div className="empty">
-                      <h3>Your first proposal starts here.</h3>
-                      <p>
-                        Run a real browser audit of the controlled Fieldwork
-                        Studio fixture.
-                      </p>
+                      <h3>No audits yet</h3>
+                      <p>Try one on the sample website, Fieldwork Studio.</p>
                       <button
                         className="secondary"
                         onClick={() => setView("New audit")}
                       >
-                        Start a fixture audit ↗
+                        Start an audit ↗
                       </button>
                     </div>
                   ) : (
@@ -446,9 +425,8 @@ export default function Workspace() {
                             <span className="prospect-name">
                               <strong>{a.prospect.businessName}</strong>
                               <small>
-                                {a.prospect.industry ||
-                                  "Fictional demonstration"}{" "}
-                                · v{a.version}
+                                {a.prospect.industry || "Made-up client"} · v
+                                {a.version}
                               </small>
                             </span>
                             <Badge value={a.status} />
@@ -462,11 +440,10 @@ export default function Workspace() {
                   )}
                 </section>
                 <section className="editorial-card">
-                  <p className="eyebrow">BUILT FOR YOUR JUDGMENT</p>
                   <h2>
-                    Evidence first.
+                    Check it
                     <br />
-                    Your expertise next.
+                    before you send it.
                   </h2>
                   <div className="orbital">
                     <span>ac</span>
@@ -475,15 +452,15 @@ export default function Workspace() {
                     <i>03</i>
                   </div>
                   <p>
-                    Automated observations are a starting point. Review the
-                    context before a finding reaches your client.
+                    The tools find problems. You decide which ones reach your
+                    client.
                   </p>
-                  <span className="fine">COLLECT → REVIEW → PROPOSE</span>
+                  <span className="fine">CHECK → REVIEW → PROPOSE</span>
                 </section>
               </div>
               <div className="lower-grid">
                 <section className="panel">
-                  <p className="eyebrow">WORKSPACE PULSE</p>
+                  <p className="eyebrow">ACTIVITY</p>
                   <div className="pulse">
                     <div>
                       <strong>
@@ -491,7 +468,7 @@ export default function Workspace() {
                           ? `${Math.round(dashboard.stats.duration)}s`
                           : "—"}
                       </strong>
-                      <span>Average completed audit</span>
+                      <span>Average audit time</span>
                     </div>
                     <div>
                       <strong>
@@ -500,12 +477,12 @@ export default function Workspace() {
                             .length
                         }
                       </strong>
-                      <span>Failed runs to investigate</span>
+                      <span>Failed audits</span>
                     </div>
                   </div>
                 </section>
                 <section className="panel">
-                  <p className="eyebrow">COMMON FINDING CATEGORIES</p>
+                  <p className="eyebrow">COMMON PROBLEMS</p>
                   <div className="category-chips">
                     {dashboard?.common?.length ? (
                       dashboard.common.slice(0, 4).map((c: any) => (
@@ -514,9 +491,7 @@ export default function Workspace() {
                         </span>
                       ))
                     ) : (
-                      <p className="muted">
-                        Patterns will appear after your first audit.
-                      </p>
+                      <p className="muted">Shown after your first audit.</p>
                     )}
                   </div>
                 </section>
@@ -527,12 +502,8 @@ export default function Workspace() {
             <>
               <div className="page-heading">
                 <div>
-                  <p className="eyebrow">01 / COLLECT</p>
-                  <h1>A closer look starts here.</h1>
-                  <p>
-                    Run the complete workflow with our controlled, fictional
-                    website.
-                  </p>
+                  <h1>New audit</h1>
+                  <p>Runs on the sample website.</p>
                 </div>
               </div>
               <NewAudit
@@ -558,11 +529,8 @@ export default function Workspace() {
             <>
               <div className="page-heading">
                 <div>
-                  <p className="eyebrow">BEHIND THE EVIDENCE</p>
-                  <h1>The work, in motion.</h1>
-                  <p>
-                    Durable jobs, bounded retries, and a record of every stage.
-                  </p>
+                  <h1>Audit runs</h1>
+                  <p>Every audit and its status.</p>
                 </div>
                 <Badge
                   value={dashboard?.worker?.online ? "ONLINE" : "OFFLINE"}
@@ -571,7 +539,7 @@ export default function Workspace() {
               <section className="panel">
                 <div className="run-table">
                   <div className="run-row run-head">
-                    <span>Prospect / correlation ID</span>
+                    <span>Prospect</span>
                     <span>Stage</span>
                     <span>Attempts</span>
                     <span>Status</span>
@@ -643,16 +611,14 @@ export default function Workspace() {
                 void work(async () => {
                   await api("settings", "PUT", s);
                   setSettings(s);
-                  setNotice(
-                    "Settings saved. Existing report versions retain their original configuration.",
-                  );
+                  setNotice("Settings saved. Old reports do not change.");
                 })
               }
             />
           )}
           {view === "Workspace" &&
             (!audit ? (
-              <div className="empty">Loading evidence…</div>
+              <div className="empty">Loading…</div>
             ) : (
               <>
                 <div className="page-heading audit-heading">
@@ -663,10 +629,6 @@ export default function Workspace() {
                     >
                       ← All prospects
                     </button>
-                    <p className="eyebrow">
-                      FICTIONAL PROSPECT / AUDIT{" "}
-                      {String(audit.version).padStart(2, "0")}
-                    </p>
                     <h1>
                       {audit.prospect.businessName}
                       <span className="heading-dot">.</span>
@@ -745,9 +707,7 @@ export default function Workspace() {
                           revision,
                         });
                         await load(audit.id);
-                        setNotice(
-                          "Finding saved. Previous revision preserved.",
-                        );
+                        setNotice("Finding saved.");
                       })
                     }
                     revisions={(id) => api(`findings/${id}/revisions`)}
@@ -755,7 +715,7 @@ export default function Workspace() {
                       void work(async () => {
                         await api(`audits/${audit.id}/findings`, "POST", f);
                         await load(audit.id);
-                        setNotice("Manual finding added for review.");
+                        setNotice("Finding added.");
                       })
                     }
                   />
@@ -770,10 +730,6 @@ export default function Workspace() {
                   <div className="capture-grid">
                     {audit.captures.map((c: any) => (
                       <section className="panel" key={c.id}>
-                        <p className="eyebrow">
-                          {new URL(c.finalUrl).pathname} · {c.status} ·{" "}
-                          {c.contentType}
-                        </p>
                         <h2>{c.title}</h2>
                         <div className="capture-pair">
                           {["desktop", "mobile"].map((v) => (
@@ -809,8 +765,7 @@ export default function Workspace() {
                 {tab === "Timeline" && (
                   <div className="timeline-grid">
                     <section className="panel">
-                      <p className="eyebrow">AUTOMATION TIMELINE</p>
-                      <h2>From page to proposal.</h2>
+                      <h2>Timeline</h2>
                       <ol className="timeline">
                         {stages.map((s, i) => {
                           const events = audit.events.filter(
@@ -825,10 +780,7 @@ export default function Workspace() {
                               </span>
                               <div>
                                 <strong>{label(s)}</strong>
-                                <p>
-                                  {events.at(-1)?.message ??
-                                    "Waiting for this stage"}
-                                </p>
+                                <p>{events.at(-1)?.message ?? "Waiting"}</p>
                               </div>
                               {events.length > 0 && (
                                 <time>{stamp(events.at(-1).created_at)}</time>
@@ -839,23 +791,28 @@ export default function Workspace() {
                       </ol>
                     </section>
                     <section className="panel">
-                      <p className="eyebrow">RUN DETAILS</p>
-                      <h2>Observable by design.</h2>
+                      <h2>Run details</h2>
                       <dl>
                         <dt>Correlation ID</dt>
                         <dd className="mono">{audit.id}</dd>
                         <dt>Attempts</dt>
                         <dd>{audit.attempts} / 3</dd>
-                        <dt>Inspected pages</dt>
+                        <dt>Pages checked</dt>
                         <dd>
                           {audit.captures.length} / {audit.config.input.depth}
                         </dd>
                         <dt>Request budget</dt>
-                        <dd>{audit.config.limits?.maxRequests ?? "Not recorded"}</dd>
+                        <dd>
+                          {audit.config.limits?.maxRequests ?? "Not recorded"}
+                        </dd>
                         <dt>Time budget</dt>
-                        <dd>{audit.config.limits ? `${audit.config.limits.timeoutMs / 1000}s` : "Not recorded"}</dd>
+                        <dd>
+                          {audit.config.limits
+                            ? `${audit.config.limits.timeoutMs / 1000}s`
+                            : "Not recorded"}
+                        </dd>
                         <dt>Explanation provider</dt>
-                        <dd>Deterministic templates</dd>
+                        <dd>Templates</dd>
                       </dl>
                       {audit.error && (
                         <div className="error">{audit.error.message}</div>
@@ -898,7 +855,7 @@ export default function Workspace() {
                 {tab === "History" && (
                   <section className="panel">
                     <div className="section-title">
-                      <h2>A complete paper trail.</h2>
+                      <h2>History</h2>
                       <label>
                         Prospect status
                         <select
@@ -958,10 +915,9 @@ export default function Workspace() {
             ))}
           <footer className="app-footer">
             <span>
-              AuditCraft AI{" "}
-              <span className="muted">/ Independent portfolio project</span>
+              AuditCraft AI <span className="muted">/ Independent project</span>
             </span>
-            <span>Public evidence only. Human judgment always.</span>
+            <span>Checks public pages only.</span>
           </footer>
         </main>
       </div>
@@ -1022,8 +978,8 @@ function NewAudit({
         }}
       >
         <div className="section-title">
-          <h2>Meet the prospect.</h2>
-          <Badge value="FICTIONAL DEMO" />
+          <h2>Who is it for?</h2>
+          <Badge value="TEST DATA" />
         </div>
         <div className="form-grid">
           <label>
@@ -1064,7 +1020,7 @@ function NewAudit({
           Prospect notes
           <textarea
             name="notes"
-            placeholder="Context for your review. Avoid personal or sensitive information."
+            placeholder="Anything useful for the review."
             maxLength={2000}
           />
         </label>
@@ -1087,54 +1043,50 @@ function NewAudit({
         <label>
           Audit depth
           <select name="depth" defaultValue="1">
-            <option value="1">Homepage only · focused review</option>
-            <option value="4">Homepage + up to 3 discovered pages</option>
+            <option value="1">Homepage only</option>
+            <option value="4">Homepage and up to 3 more pages</option>
           </select>
         </label>
         <details>
-          <summary>Failure recovery demonstration</summary>
+          <summary>Test a failure</summary>
           <label className="check">
             <input type="checkbox" name="failure" />
-            Simulate one failure, then retry automatically
+            Fail once, then retry
           </label>
           <label className="check">
             <input type="checkbox" name="aiFailure" />
-            Simulate explanation failure; retain raw evidence
+            Fail at the explanation step
           </label>
         </details>
         <label className="check responsible">
           <input type="checkbox" name="responsibleUse" required />I will review
-          evidence before using it in a proposal. I understand this is a
-          fictional fixture and no third-party site is scanned.
+          the findings before I use them. This is a made-up website.
         </label>
         <button className="primary" disabled={busy}>
-          {busy ? "Creating audit…" : "Start evidence collection ↗"}
+          {busy ? "Starting…" : "Start audit ↗"}
         </button>
       </form>
       <aside className="guide">
-        <p className="eyebrow">WHAT HAPPENS NEXT</p>
         <h2>
-          A measured
+          What happens
           <br />
-          first impression.
+          next.
         </h2>
         <ol>
-          <li>Isolated browser captures the fixture.</li>
-          <li>Deterministic checks collect evidence.</li>
-          <li>Templates explain observed findings.</li>
-          <li>You edit and approve the final story.</li>
+          <li>A browser opens the website.</li>
+          <li>The tools check each page.</li>
+          <li>Each problem gets a short explanation.</li>
+          <li>You edit and approve them.</li>
         </ol>
         <div className="notice">
-          <strong>Public-site audits are disabled.</strong>
+          <strong>Sample website only</strong>
           <p>
-            This release exercises the complete fixture workflow. Live browser
-            egress and external AI providers require further security
-            verification.
+            Real websites and AI providers are switched off in this version.
           </p>
         </div>
         <p className="fine">
-          No login bypass, vulnerability scanning, sensitive data collection,
-          automatic pricing, or email sending.
+          It does not scan for security holes, collect personal data or send
+          email.
         </p>
       </aside>
     </div>
@@ -1175,24 +1127,25 @@ function Review({
       <section className="panel empty">
         <h2>
           {audit.evidence.length
-            ? "Evidence is ready for your interpretation."
+            ? "Ready for your review."
             : ["FAILED", "CANCELLED"].includes(audit.status)
-              ? "This audit stopped before review."
-              : "The browser is collecting your evidence."}
+              ? "This audit failed."
+              : "Checking the website…"}
         </h2>
         <p>
           {audit.evidence.length
-            ? "The explanation stage may have failed. Add a manual finding linked to a recorded observation."
+            ? "The explanations are missing. You can add a finding yourself."
             : ["FAILED", "CANCELLED"].includes(audit.status)
-              ? audit.error?.message ?? "The run was cancelled. Open the timeline or start a new version."
-              : "Open the timeline to follow each stage."}
+              ? (audit.error?.message ??
+                "This audit was cancelled. You can start a new version.")
+              : "Follow it in the timeline."}
         </p>
         {audit.evidence.length > 0 && (
           <button
             className="primary"
             onClick={() => manual(manualFrom(audit.evidence[0], 0))}
           >
-            Add evidence-linked manual finding
+            Add a finding
           </button>
         )}
       </section>
@@ -1212,8 +1165,7 @@ function Review({
           <small>/ 100</small>
         </div>
         <div>
-          <p className="eyebrow">DETERMINISTIC HEALTH SCORE</p>
-          <h3>The detail behind the number.</h3>
+          <h3>Website score</h3>
           <span className="muted">
             {audit.evidence.length} observations · {audit.captures.length} pages
             · {Math.round(audit.score.coverage * 100)}% category coverage
@@ -1231,7 +1183,7 @@ function Review({
         </div>
       </div>
       <details className="score-details">
-        <summary>Inspect category scores and deductions</summary>
+        <summary>See how it was scored</summary>
         <div className="score-categories">
           {audit.score.breakdown.map((c: any) => (
             <article key={c.category}>
@@ -1296,13 +1248,13 @@ function Review({
               )
             }
           >
-            ＋ Add manual finding
+            ＋ Add finding
           </button>
         </aside>
         <div className="review-main">
           <section className="evidence-pane">
             <div className="section-title">
-              <p className="eyebrow">THE OBSERVATION</p>
+              <p className="eyebrow">SCREENSHOT</p>
               <div className="segmented">
                 {["desktop", "mobile"].map((v) => (
                   <button
@@ -1364,7 +1316,7 @@ function Review({
           </section>
           <section className="interpretation">
             <div className="section-title">
-              <p className="eyebrow">YOUR INTERPRETATION</p>
+              <p className="eyebrow">YOUR EDIT</p>
               <Badge value={draft.approval} />
             </div>
             <label>
@@ -1400,7 +1352,7 @@ function Review({
               </label>
             </div>
             <label>
-              What we observed
+              What we found
               <textarea
                 value={draft.explanation}
                 onChange={(e) => change("explanation", e.target.value)}
@@ -1408,7 +1360,7 @@ function Review({
               />
             </label>
             <label>
-              Why it may matter
+              Why it matters
               <textarea
                 value={draft.businessRelevance}
                 onChange={(e) => change("businessRelevance", e.target.value)}
@@ -1416,7 +1368,7 @@ function Review({
               />
             </label>
             <label>
-              Recommended improvement
+              What to do
               <textarea
                 value={draft.recommendation}
                 onChange={(e) => change("recommendation", e.target.value)}
@@ -1424,11 +1376,11 @@ function Review({
               />
             </label>
             <label>
-              Reviewer notes
+              Your notes
               <textarea
                 value={draft.reviewerNotes}
                 onChange={(e) => change("reviewerNotes", e.target.value)}
-                placeholder="Add context from your professional review."
+                placeholder="Add a note."
                 maxLength={2000}
               />
             </label>
@@ -1443,11 +1395,8 @@ function Review({
               />
             </label>
             <p className="fine">
-              {draft.aiGenerated
-                ? "Template-assisted explanation"
-                : "Manual interpretation"}{" "}
-              · Revision {draft.revision}. Saving edits preserves the previous
-              revision. Approval applies to the text currently shown.
+              {draft.aiGenerated ? "Written from a template" : "Written by you"}{" "}
+              · Revision {draft.revision}. Old versions are kept.
             </p>
             <div className="review-actions">
               <button
@@ -1500,12 +1449,11 @@ function manualFrom(e: Evidence, order: number): FindingInput {
     severity: e.severity,
     confidence: e.confidence,
     explanation: `Recorded observation: ${e.observed}.`,
-    businessRelevance:
-      "Requires manual review to determine the practical impact.",
+    businessRelevance: "Check how much this matters.",
     recommendation: `Review the referenced evidence. ${e.expected}.`,
     effort: "Needs scoping",
     evidenceIds: [e.id],
-    assumptions: ["Manual interpretation requires verification."],
+    assumptions: ["Written by hand. Please check it."],
     aiGenerated: false,
     reviewerNotes: "",
     order,
@@ -1545,8 +1493,7 @@ function EvidenceExplorer({
     <section className="panel">
       <div className="section-title">
         <div>
-          <p className="eyebrow">THE SOURCE OF TRUTH</p>
-          <h2>Evidence explorer</h2>
+          <h2>Evidence</h2>
         </div>
         <span>
           {filtered.length} / {evidence.length}
@@ -1638,7 +1585,7 @@ function ReportEditor({
     (f: Finding) => f.approval === "APPROVED",
   );
   const [summary, setSummary] = useState(
-      "This review documents measurable observations from the fictional Fieldwork Studio website. The approved findings identify opportunities for a focused technical and usability review. Scope and business impact should be confirmed with the website owner.",
+      "We checked the Fieldwork Studio website and found a few things worth fixing. The approved findings are listed below, with the evidence for each.",
     ),
     [included, setIncluded] = useState<string[]>([]),
     [sections, setSections] = useState<string[]>([...reportSections]),
@@ -1667,10 +1614,9 @@ function ReportEditor({
     <>
       <div className="report-layout">
         <section className="panel">
-          <p className="eyebrow">03 / PROPOSE</p>
-          <h2>Make a thoughtful case.</h2>
+          <h2>Build the proposal</h2>
           <label>
-            Executive summary
+            Summary
             <textarea
               className="large-text"
               value={summary}
@@ -1698,9 +1644,7 @@ function ReportEditor({
                 </label>
               ))
             ) : (
-              <p className="notice">
-                Approve at least one finding in the review workspace first.
-              </p>
+              <p className="notice">Approve at least one finding first.</p>
             )}
           </fieldset>
           <label>
@@ -1761,17 +1705,15 @@ function ReportEditor({
               })
             }
           >
-            Finalize version & generate PDF ↗
+            Create PDF ↗
           </button>
           <p className="fine">
-            Finalization creates an immutable snapshot. Later edits require a
-            new report version. Only selected, approved findings are included.
-            Scoring retains all deterministic observations.
+            This saves a fixed version. To change it later, create a new one.
           </p>
         </section>
         <section className="report-preview">
           <div className="section-title">
-            <p className="eyebrow">SAVED REPORT PREVIEW</p>
+            <p className="eyebrow">PREVIEW</p>
             {reportId && (
               <a
                 href={`/api/reports/${reportId}/html`}
@@ -1784,21 +1726,18 @@ function ReportEditor({
           </div>
           {reportId ? (
             <iframe
-              title="Branded report preview"
+              title="Report preview"
               src={`/api/reports/${reportId}/html`}
             />
           ) : (
             <div className="report-placeholder">
               <span className="monogram">ac↗</span>
               <h2>
-                Your expertise.
+                Your proposal
                 <br />
-                Beautifully presented.
+                will show here.
               </h2>
-              <p>
-                Approve findings and finalize a version to preview your
-                evidence-backed proposal.
-              </p>
+              <p>Approve findings, then create the PDF.</p>
             </div>
           )}
           <div className="version-list">
@@ -1829,14 +1768,12 @@ function ReportEditor({
         <section className="panel outreach">
           <div className="section-title">
             <div>
-              <p className="eyebrow">A CONVERSATION STARTER</p>
-              <h2>Outreach, without the overpromise.</h2>
+              <h2>Email draft</h2>
             </div>
             <Badge value="DRAFT ONLY" />
           </div>
           <p className="fine">
-            Generated from approved report findings only. Manual edits are your
-            responsibility. Nothing is sent automatically.
+            Uses approved findings only. Nothing is sent for you.
           </p>
           <label>
             Subject
@@ -1904,7 +1841,7 @@ function ReportEditor({
             </button>
           </div>
           <details>
-            <summary>{outreachHistory.length} saved outreach revisions</summary>
+            <summary>{outreachHistory.length} saved versions</summary>
             {outreachHistory.map((r) => (
               <div key={r.id}>
                 <strong>Revision {r.revision}</strong>
@@ -1933,9 +1870,8 @@ function SettingsForm({
     <>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">MAKE IT YOUR OWN</p>
-          <h1>The studio behind the work.</h1>
-          <p>Your identity, methodology and audit boundaries.</p>
+          <h1>Settings</h1>
+          <p>Your details, scoring and limits.</p>
         </div>
       </div>
       <form
@@ -2005,10 +1941,7 @@ function SettingsForm({
         <div>
           <section className="panel">
             <h2>Scoring weights</h2>
-            <p className="fine">
-              Total must equal 100. Each failed observation deducts explicit
-              category points. Missing categories reduce coverage.
-            </p>
+            <p className="fine">The total must be 100.</p>
             {categories.map((c) => (
               <label className="weight-row" key={c}>
                 {c}
@@ -2051,11 +1984,8 @@ function SettingsForm({
               </label>
             ))}
             <div className="notice">
-              <strong>Deterministic template provider · Ready</strong>
-              <p>
-                No paid account required. External AI and public-site scanning
-                are not enabled. Secrets are never shown here.
-              </p>
+              <strong>Templates · Ready</strong>
+              <p>No paid account needed.</p>
             </div>
           </section>
         </div>

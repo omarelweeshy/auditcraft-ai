@@ -23,9 +23,7 @@ try {
   await page.goto(process.env.APP_URL ?? "http://localhost:3100");
   await page.getByLabel("Workspace password").fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Open workspace" }).click();
-  await page
-    .getByRole("heading", { name: "A little clarity. A better proposal." })
-    .waitFor();
+  await page.getByRole("heading", { name: "Overview" }).waitFor();
   results.push("Browser sign-in and dashboard");
   await snapshot({
     path: "output/screenshots/dashboard-desktop.png",
@@ -35,13 +33,11 @@ try {
   await page
     .getByLabel("Business name", { exact: true })
     .fill("Fieldwork / browser review");
-  await page.getByText("I will review evidence", { exact: false }).click();
-  await page.getByRole("button", { name: "Start evidence collection" }).click();
+  await page.getByText("I will review the findings", { exact: false }).click();
+  await page.getByRole("button", { name: "Start audit" }).click();
   await page.getByRole("tab", { name: "Timeline", exact: true }).waitFor();
   await page
-    .getByText(
-      "Evidence ready. Human approval is required before report generation.",
-    )
+    .getByText("Ready for your review.")
     .first()
     .waitFor({ timeout: 150000 });
   results.push("New audit form through live timeline");
@@ -52,7 +48,7 @@ try {
   await page.getByRole("tab", { name: "Review", exact: false }).click();
   await page.getByLabel("Finding title").waitFor();
   await page
-    .getByLabel("Reviewer notes")
+    .getByLabel("Your notes")
     .fill("Manually inspected the captured fixture.");
   await page.getByRole("button", { name: "Approve finding" }).click();
   await page.getByRole("status").waitFor();
@@ -62,7 +58,7 @@ try {
     fullPage: true,
   });
   await page.getByRole("tab", { name: "Evidence", exact: true }).click();
-  await page.getByRole("heading", { name: "Evidence explorer" }).waitFor();
+  await page.getByRole("heading", { name: "Evidence" }).waitFor();
   await page.getByLabel("severity", { exact: true }).selectOption("high");
   const rows = await page.locator(".evidence-table details").count();
   assert.ok(rows > 0);
@@ -84,15 +80,13 @@ try {
   );
   results.push("Protected screenshots load");
   await page.getByRole("tab", { name: "Report", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Finalize version & generate PDF" })
-    .click();
+  await page.getByRole("button", { name: "Create PDF" }).click();
   await page
     .getByRole("link", { name: "Download PDF" })
     .waitFor({ timeout: 60000 });
   await page
     .frameLocator("iframe")
-    .getByRole("heading", { name: "Small improvements.", exact: false })
+    .getByRole("heading", { name: "Website review", exact: false })
     .waitFor();
   results.push("Report builder, HTML preview and PDF completion");
   await snapshot({
@@ -132,7 +126,7 @@ try {
     .getByRole("button", { name: "Automation", exact: false })
     .first()
     .click();
-  await page.getByRole("heading", { name: "The work, in motion." }).waitFor();
+  await page.getByRole("heading", { name: "Audit runs" }).waitFor();
   await snapshot({
     path: "output/screenshots/automation-desktop.png",
     fullPage: true,

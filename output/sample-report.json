@@ -161,7 +161,7 @@
     ]
   },
   "auditId": "33976aad-fc68-42ee-9f78-aff23512f780",
-  "summary": "This fictional website review records verified lab observations and opportunities for a focused technical review. Business impact requires independent validation.",
+  "summary": "We checked the Fieldwork Studio website and found a few things worth fixing. The approved findings are listed below, with the evidence for each.",
   "version": 2,
   "captures": [
     {
@@ -815,15 +815,15 @@
       "confidence": 1,
       "aiGenerated": true,
       "assumptions": [
-        "Implementation effort depends on access to the website and its underlying platform."
+        "The effort depends on how the website was built."
       ],
       "evidenceIds": [
         "fe3073a7-9c67-4a5f-ba58-8bea2d8518a1"
       ],
-      "explanation": "The captured page returned: 1 affected elements; rule image-alt. The check expects: Resolve axe rule image-alt; validate manually.",
-      "reviewerNotes": "Approved for the fictional, controlled sample report.",
-      "recommendation": "Review images must have alternative text on the referenced page. Resolve axe rule image-alt; validate manually. Re-test after implementation.",
-      "businessRelevance": "This may create barriers for people using assistive technology. Confirm the impact through manual testing."
+      "explanation": "An image has no text description.",
+      "reviewerNotes": "Approved for this sample.",
+      "recommendation": "Add a short description to every image.",
+      "businessRelevance": "People who use a screen reader, a keyboard or zoom may get stuck here."
     },
     {
       "id": "11be134c-9491-4a64-88bf-895c672124ad",
@@ -838,15 +838,15 @@
       "confidence": 1,
       "aiGenerated": true,
       "assumptions": [
-        "Implementation effort depends on access to the website and its underlying platform."
+        "The effort depends on how the website was built."
       ],
       "evidenceIds": [
         "730ebe95-28c4-47cc-9dca-b8b08c611e79"
       ],
-      "explanation": "The captured page returned: Missing. The check expects: A descriptive meta description.",
-      "reviewerNotes": "Approved for the fictional, controlled sample report.",
-      "recommendation": "Review meta description on the referenced page. A descriptive meta description. Re-test after implementation.",
-      "businessRelevance": "This is an opportunity to improve the clarity, usability or delivery of the inspected page. Business impact requires separate validation."
+      "explanation": "The page has no description for search results.",
+      "reviewerNotes": "Approved for this sample.",
+      "recommendation": "Write one or two sentences that describe the page.",
+      "businessRelevance": "Search engines use this to understand and show the page."
     },
     {
       "id": "4dc364e5-60aa-4c73-b31b-26e421fcc96d",
@@ -861,15 +861,15 @@
       "confidence": 1,
       "aiGenerated": true,
       "assumptions": [
-        "Implementation effort depends on access to the website and its underlying platform."
+        "The effort depends on how the website was built."
       ],
       "evidenceIds": [
         "ad1db5c5-3b89-4c8d-a838-8b39758d944f"
       ],
-      "explanation": "The captured page returned: 314 px beyond the viewport. The check expects: 0 px horizontal overflow.",
-      "reviewerNotes": "Approved for the fictional, controlled sample report.",
-      "recommendation": "Review horizontal mobile overflow on the referenced page. 0 px horizontal overflow. Re-test after implementation.",
-      "businessRelevance": "This is an opportunity to improve the clarity, usability or delivery of the inspected page. Business impact requires separate validation."
+      "explanation": "On a phone, the page is wider than the screen.",
+      "reviewerNotes": "Approved for this sample.",
+      "recommendation": "Make every section fit the width of the screen.",
+      "businessRelevance": "This makes the page hard to use on a phone."
     }
   ],
   "prospect": {
@@ -922,7 +922,7 @@
       "Technical SEO"
     ],
     "brandColor": "#255a4a",
-    "disclaimer": "This limited automated review describes observations from controlled lab captures. It is not a security assessment, accessibility certification or guarantee of commercial results. All demo companies and data are fictional.",
+    "disclaimer": "This is a short automated review of a made-up website. It is not a security test or an accessibility certificate, and it does not promise results.",
     "displayName": "Independent consultant",
     "businessName": "AuditCraft Studio",
     "portfolioUrl": ""

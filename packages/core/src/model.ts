@@ -102,7 +102,7 @@ export const defaultSettings: Settings = {
     "Technical SEO",
   ],
   disclaimer:
-    "This limited automated review describes observations from controlled lab captures. It is not a security assessment, accessibility certification or guarantee of commercial results. All demo companies and data are fictional.",
+    "This is a short automated review of a made-up website. It is not a security test or an accessibility certificate, and it does not promise results.",
   weights,
   limits: { maxPages: 4, maxRequests: 60, timeoutMs: 60000 },
 };

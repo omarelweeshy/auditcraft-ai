@@ -13,9 +13,7 @@ try {
   await page.goto(base);
   await page.getByLabel("Workspace password").fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Open workspace" }).click();
-  await page
-    .getByRole("heading", { name: "A little clarity. A better proposal." })
-    .waitFor();
+  await page.getByRole("heading", { name: "Overview" }).waitFor();
   await page.addScriptTag({ content: axe.source });
   const results = await page.evaluate(async () => {
     return (window as unknown as { axe: typeof axe }).axe.run(document, {

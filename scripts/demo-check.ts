@@ -55,18 +55,24 @@ try {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url, { waitUntil: "networkidle" });
-  await page
-    .getByRole("heading", { name: "Good proposals start with judgment." })
-    .waitFor();
-  await page.getByRole("tab", { name: "Review findings" }).focus();
+  await page.getByRole("heading", { name: "Review the findings" }).waitFor();
+  await page.getByRole("tab", { name: "Findings" }).focus();
   await page.keyboard.press("ArrowRight");
-  assert.equal(await page.getByRole("tab", { name: "Evidence ledger" }).getAttribute("aria-selected"), "true");
-  await page.keyboard.press("Home");
-  assert.equal(await page.getByRole("tab", { name: "Review findings" }).getAttribute("aria-selected"), "true");
-  assert(
+  assert.equal(
     await page
-      .getByRole("button", { name: "Export reviewed findings" })
-      .isDisabled(),
+      .getByRole("tab", { name: "Evidence" })
+      .getAttribute("aria-selected"),
+    "true",
+  );
+  await page.keyboard.press("Home");
+  assert.equal(
+    await page
+      .getByRole("tab", { name: "Findings" })
+      .getAttribute("aria-selected"),
+    "true",
+  );
+  assert(
+    await page.getByRole("button", { name: "Download findings" }).isDisabled(),
   );
   await page
     .getByRole("textbox", { name: "Recommendation for", exact: false })
@@ -79,7 +85,7 @@ try {
     .first()
     .click();
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export reviewed findings" }).click();
+  await page.getByRole("button", { name: "Download findings" }).click();
   const download = await downloadPromise;
   const exported = JSON.parse(await readFile((await download.path())!, "utf8"));
   assert.equal(exported.findings.length, 1);
@@ -89,7 +95,7 @@ try {
     .getByRole("button", { name: "Reject", exact: true })
     .nth(1)
     .click();
-  await page.getByRole("button", { name: "Inspect evidence" }).first().click();
+  await page.getByRole("button", { name: "See evidence" }).first().click();
   assert.equal(await page.locator("article.evidence").count(), 1);
   await page.getByRole("button", { name: "Show all evidence" }).click();
   const total = await page.locator("article.evidence").count();
@@ -102,7 +108,7 @@ try {
     total,
   );
   checks.push("reject, evidence links, and passed/issue filters");
-  await page.getByRole("tab", { name: "Page captures" }).click();
+  await page.getByRole("tab", { name: "Screenshots" }).click();
   await page
     .locator("img")
     .evaluateAll((images) =>
@@ -120,12 +126,10 @@ try {
   assert.equal(pdf.status(), 200);
   assert.equal((await pdf.body()).subarray(0, 4).toString(), "%PDF");
   checks.push("original captures and real PDF download");
-  await page.getByRole("tab", { name: "Review findings" }).click();
+  await page.getByRole("tab", { name: "Findings" }).click();
   await page.getByRole("button", { name: "Reset review" }).click();
   assert(
-    await page
-      .getByRole("button", { name: "Export reviewed findings" })
-      .isDisabled(),
+    await page.getByRole("button", { name: "Download findings" }).isDisabled(),
   );
   await mkdir("output/screenshots", { recursive: true });
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -136,9 +140,9 @@ try {
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     for (const tab of [
-      "Review findings",
-      "Evidence ledger",
-      "Page captures",
+      "Findings",
+      "Evidence",
+      "Screenshots",
       "Sample proposal",
     ]) {
       await page.getByRole("tab", { name: tab }).click();
@@ -164,7 +168,7 @@ try {
     }
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("tab", { name: "Review findings" }).click();
+  await page.getByRole("tab", { name: "Findings" }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
     path: "output/screenshots/public-demo-mobile.png",

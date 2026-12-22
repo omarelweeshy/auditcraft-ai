@@ -1,5 +1,5 @@
 {
-  "url": "https://auditcraft-ai.vercel.app",
+  "url": "http://127.0.0.1:3201",
   "checks": [
     "edit, approve, and export only approved findings",
     "reject, evidence links, and passed/issue filters",
@@ -8,5 +8,5 @@
     "private paths absent and no browser errors"
   ],
   "passed": true,
-  "timestamp": "2026-12-22T01:05:36.765Z"
+  "timestamp": "2026-12-22T19:45:42.505Z"
 }

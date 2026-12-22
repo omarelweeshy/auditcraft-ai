@@ -27,7 +27,7 @@ async function cancelled(id: string) {
   const row = (await db.query("SELECT cancelled FROM audits WHERE id=$1", [id]))
     .rows[0];
   if (!row || row.cancelled)
-    throw new SafeError("CANCELLED", "Audit cancelled by the reviewer.");
+    throw new SafeError("CANCELLED", "You cancelled this audit.");
 }
 async function stage(id: string, s: string, message: string) {
   await cancelled(id);
@@ -61,7 +61,9 @@ async function pdf(reportId: string) {
     image =
       "data:image/png;base64," + (await readFile(file)).toString("base64");
   }
-  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
+  const browser = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL,
+  });
   try {
     const context = await browser.newContext({
       serviceWorkers: "block",
@@ -89,7 +91,7 @@ async function pdf(reportId: string) {
       printBackground: true,
       displayHeaderFooter: true,
       headerTemplate: "<div></div>",
-      footerTemplate: `<div style="font-size:8px;width:100%;margin:0 17mm;color:#657069;display:flex;justify-content:space-between"><span>AuditCraft · Fictional demo · Report ${snapshot.version}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
+      footerTemplate: `<div style="font-size:8px;width:100%;margin:0 17mm;color:#657069;display:flex;justify-content:space-between"><span>AuditCraft · Sample · Report ${snapshot.version}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
       margin: { top: "18mm", bottom: "20mm", left: "17mm", right: "17mm" },
       preferCSSPageSize: true,
     });
@@ -145,15 +147,11 @@ const worker = new Worker(
       );
       const input = run.config.input;
       fixtureUrl(input.website);
-      await stage(
-        id,
-        "VALIDATING",
-        "Fixture origin validated. Browser network is isolated.",
-      );
+      await stage(id, "VALIDATING", "Website address checked.");
       if (input.simulateFailure && run.attempts === 0)
         throw new SafeError(
           "SIMULATED_TIMEOUT",
-          "Controlled first-attempt failure. A bounded retry will follow.",
+          "Test failure. It will retry.",
         );
       let evidence = (
         await db.query("SELECT data FROM evidence WHERE audit_id=$1", [id])
@@ -173,7 +171,7 @@ const worker = new Worker(
         await stage(
           id,
           "NORMALIZING",
-          `Collected ${result.evidence.length} observations across ${result.captures.length} pages; ${result.requests} controlled requests.`,
+          `${result.evidence.length} checks done. Pages: ${result.captures.length}.`,
         );
         await transaction(async (c) => {
           await c.query("SELECT id FROM audits WHERE id=$1 FOR UPDATE", [id]);
@@ -195,7 +193,7 @@ const worker = new Worker(
         });
         evidence = result.evidence;
       }
-      await stage(id, "AI", "Preparing evidence-linked template explanations.");
+      await stage(id, "AI", "Writing the explanations.");
       await db.query(
         "UPDATE audits SET status='GENERATING_FINDINGS' WHERE id=$1",
         [id],
@@ -224,7 +222,7 @@ const worker = new Worker(
         });
       } catch {
         await db.query(
-          "INSERT INTO events(audit_id,stage,message) VALUES($1,'AI','Explanation unavailable or rejected. Deterministic evidence is preserved for manual findings.')",
+          "INSERT INTO events(audit_id,stage,message) VALUES($1,'AI','The explanations failed. The checks are saved.')",
           [id],
         );
       }
@@ -244,7 +242,7 @@ const worker = new Worker(
           [run.prospect_id],
         );
         await c.query(
-          "INSERT INTO events(audit_id,stage,message) VALUES($1,'REVIEW','Evidence ready. Human approval is required before report generation.')",
+          "INSERT INTO events(audit_id,stage,message) VALUES($1,'REVIEW','Ready for your review.')",
           [id],
         );
       });
@@ -301,7 +299,8 @@ async function reconcile() {
               r.id,
               {
                 code: "ATTEMPTS_EXHAUSTED",
-                message: "Maximum attempts reached. Start a versioned retry.",
+                message:
+                  "This audit failed too many times. Start a new version.",
               },
             ],
           );
@@ -319,8 +318,7 @@ async function reconcile() {
             r.id,
             {
               code: "WORKER_LEASE_EXHAUSTED",
-              message:
-                "Worker lease recovery stopped after bounded retries. Start a versioned retry.",
+              message: "This audit stopped. Start a new version.",
             },
           ],
         );
@@ -342,7 +340,7 @@ async function reconcile() {
             r.report_id,
             {
               code: "PDF_FAILED",
-              message: "PDF failed after bounded attempts.",
+              message: "The PDF could not be made.",
             },
           ],
         );
