@@ -57,12 +57,13 @@ export function validOrigin(request: Request) {
   );
 }
 export async function login(password: string) {
+  // Counted before the password is checked, so requests sent at the same time all count.
   const row = (
     await db.query(
-      "INSERT INTO login_attempts(id,failures,reset_at) VALUES(1,0,now()+interval '5 minutes') ON CONFLICT(id) DO UPDATE SET failures=CASE WHEN login_attempts.reset_at<now() THEN 0 ELSE login_attempts.failures END,reset_at=CASE WHEN login_attempts.reset_at<now() THEN now()+interval '5 minutes' ELSE login_attempts.reset_at END RETURNING *",
+      "INSERT INTO login_attempts(id,failures,reset_at) VALUES(1,1,now()+interval '5 minutes') ON CONFLICT(id) DO UPDATE SET failures=CASE WHEN login_attempts.reset_at<now() THEN 1 ELSE login_attempts.failures+1 END,reset_at=CASE WHEN login_attempts.reset_at<now() THEN now()+interval '5 minutes' ELSE login_attempts.reset_at END RETURNING *",
     )
   ).rows[0];
-  if (row.failures >= 10) return null;
+  if (row.failures > 10) return null;
   const configured = process.env.ADMIN_PASSWORD;
   if (!configured || configured.length < 16)
     throw new Error("ADMIN_PASSWORD must contain at least 16 characters");
@@ -71,10 +72,7 @@ export async function login(password: string) {
     scryptSync(password, salt, 32),
     scryptSync(configured, salt, 32),
   );
-  if (!ok) {
-    await db.query("UPDATE login_attempts SET failures=failures+1 WHERE id=1");
-    return null;
-  }
+  if (!ok) return null;
   await db.query("UPDATE login_attempts SET failures=0 WHERE id=1");
   return sessionToken();
 }

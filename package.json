@@ -24,7 +24,7 @@
   "dependencies": {
     "@axe-core/playwright": "4.10.2",
     "axe-core": "4.10.3",
-    "bullmq": "6.3.11",
+    "bullmq": "6.9.1",
     "ioredis": "5.11.1",
     "ipaddr.js": "2.5.0",
     "next": "16.5.3",
@@ -39,7 +39,7 @@
     "@types/pg": "8.15.5",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
-    "eslint": "10.12.0",
+    "eslint": "10.17.0",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "typescript-eslint": "8.77.0"

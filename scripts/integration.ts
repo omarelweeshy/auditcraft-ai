@@ -84,6 +84,18 @@ try {
   assert.equal(login.status, 200, await login.text());
   cookie = login.headers.get("set-cookie")!.split(";")[0];
   csrf = (await api("session")).csrf;
+  const wrong = await Promise.all(
+    Array.from({ length: 15 }, () =>
+      request("login", "POST", { password: "not-the-password" }),
+    ),
+  );
+  assert.ok(wrong.every((r) => r.status === 401));
+  const locked = await request("login", "POST", {
+    password: process.env.ADMIN_PASSWORD,
+  });
+  assert.equal(locked.status, 401);
+  await db.query("DELETE FROM login_attempts");
+  passed.push("wrong passwords sent together lock sign-in");
   assert.equal(
     (await request("settings", "PUT", {}, { "x-csrf-token": "" })).status,
     403,
