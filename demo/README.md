@@ -4,6 +4,10 @@ A standalone static portfolio demo for Vercel. It deliberately contains no API r
 
 Visitors can inspect the actual recorded evidence, edit recommendations, approve/reject findings, export approved findings as JSON, and open the previously finalized six-page PDF. Edits exist in React memory in the current tab and reset on reload. The sample PDF does not incorporate visitor edits. No external AI provider is called.
 
+## Check your page
+
+`/check` runs real checks on page code that a visitor pastes or opens as a file. The rules are in `app/check/rules.ts` and use the same weights as the full app. Everything happens in the browser: scripts in the pasted page never run, and nothing is sent. The visitor picks the fixes, adds a price and saves a proposal as a PDF. It reads the code only, so it does not measure speed.
+
 ## Run and publish
 
 From this directory: `npm ci`, then `npm run dev` (port 3200) or `npm run build` (static output in `out/`). From the repository root: `npm run build:demo` and `npm run test:demo` (requires the root dependencies and Playwright Chromium).

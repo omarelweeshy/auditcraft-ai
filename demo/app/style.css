@@ -110,17 +110,17 @@ small {
   letter-spacing: 0;
   margin-left: 5px;
 }
-.sidebar-label,
 .eyebrow {
   font-size: 11.5px;
   letter-spacing: 1.6px;
   font-weight: 600;
   color: var(--muted);
 }
-.sidebar-label {
-  margin: 52px 0 17px;
+.sidebar nav {
+  display: grid;
+  gap: 6px;
+  margin-top: 46px;
 }
-.nav-active,
 .nav-link {
   padding: 12px 10px;
   border-radius: 5px;
@@ -129,9 +129,6 @@ small {
 .nav-active {
   background: #dde6d8;
   font-weight: 600;
-}
-.nav-link {
-  margin-top: 7px;
 }
 .sidebar-foot {
   margin-top: auto;
@@ -433,6 +430,7 @@ select {
   background: #fafbf7;
   margin-top: 6px;
   font-size: 13px;
+  font-weight: 400;
 }
 textarea {
   min-height: 82px;
@@ -581,6 +579,183 @@ footer small {
 footer small {
   margin-left: auto;
 }
+.paste {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 24px 26px;
+}
+.paste ol {
+  margin: 0 0 18px;
+  padding-left: 20px;
+  color: var(--muted);
+}
+.paste textarea {
+  min-height: 150px;
+  font:
+    12px/1.5 Consolas,
+    Menlo,
+    monospace;
+}
+.paste-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.paste-actions .notice {
+  margin: 0;
+}
+.file {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+  font-weight: 400;
+  overflow: hidden;
+}
+.file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.file:focus-within {
+  outline: 3px solid #b97a28;
+  outline-offset: 4px;
+}
+.error {
+  color: #864b39;
+  font-size: 13px;
+}
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0 auto;
+  min-height: 32px;
+}
+.tick input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+.finding .found {
+  color: var(--ink);
+}
+.code {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  background: #f2f4ee;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.code li + li {
+  margin-top: 6px;
+}
+.passed {
+  margin: 24px 0;
+}
+.passed summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 600;
+}
+.passed ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.passed li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.passed li strong {
+  color: var(--ink);
+  margin-right: 8px;
+}
+.proposal-form {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 26px;
+}
+.proposal-form > div:first-of-type {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.limits {
+  margin: 18px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.print {
+  display: none;
+}
+@page {
+  margin: 18mm;
+}
+@media print {
+  .sidebar,
+  .topbar,
+  .screen {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    font-size: 11pt;
+  }
+  .content {
+    padding: 0;
+    max-width: none;
+  }
+  .print {
+    display: block;
+  }
+  .print h1 {
+    font-size: 26pt;
+    letter-spacing: -0.5px;
+  }
+  .print h2 {
+    margin-top: 24pt;
+  }
+  .print h3 {
+    font-size: 14pt;
+    margin: 0 0 4pt;
+  }
+  .print section {
+    break-inside: avoid;
+    margin-bottom: 14pt;
+  }
+  .print section p {
+    margin: 0 0 4pt;
+  }
+  .print table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  .print td {
+    border-bottom: 1px solid var(--line);
+    padding: 5pt 0;
+  }
+  .print td:last-child {
+    text-align: right;
+  }
+  .print-price {
+    font-size: 14pt;
+    margin-top: 20pt;
+  }
+  .print-note {
+    font-size: 9pt;
+    color: var(--muted);
+  }
+}
 @media (min-width: 1500px) {
   .content {
     padding-top: 38px;
@@ -636,15 +811,21 @@ footer small {
   .brand {
     font-size: 22px;
   }
-  .sidebar-label,
-  .nav-active,
+  .nav-extra,
   .sidebar-foot {
     display: none;
   }
+  .sidebar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .sidebar nav {
+    display: flex;
+    margin: 0;
+  }
   .nav-link {
     font-size: 12px;
-    margin: 0;
-    padding: 6px;
+    padding: 9px 10px;
   }
   .topbar {
     height: 53px;
@@ -776,5 +957,13 @@ footer small {
   footer small {
     margin-left: 0;
     width: 100%;
+  }
+  .proposal-form > div:first-of-type {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .paste,
+  .proposal-form {
+    padding: 20px;
   }
 }

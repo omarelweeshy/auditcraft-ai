@@ -4,7 +4,7 @@
 
 ## Public portfolio demo
 
-[Open the public demo](https://auditcraft-ai.vercel.app). Source and deployment instructions are in [`demo/`](demo/README.md). It uses recorded fictional evidence and supports review edits and JSON export without signup. The sample PDF is a previously finalized report. This demo does not run fresh audits or call live AI providers. For Vercel, set the repository Root Directory to `demo`; no backend services or environment variables are needed.
+[Open the public demo](https://auditcraft-ai.vercel.app). Source and deployment instructions are in [`demo/`](demo/README.md). It uses recorded fictional evidence and supports review edits and JSON export without signup. The sample PDF is a previously finalized report. Visitors can also paste the code of their own page, see what to fix and save a proposal; this runs in their browser. The demo does not visit websites or call live AI providers. For Vercel, set the repository Root Directory to `demo`; no backend services or environment variables are needed.
 
 **Measurable website evidence → reviewable findings → a human-approved proposal.**
 

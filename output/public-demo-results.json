@@ -5,8 +5,12 @@
     "reject, evidence links, and passed/issue filters",
     "original captures and real PDF download",
     "reset, responsive layout and WCAG A/AA checks across four tabs at three widths",
+    "page checker: a clean page scores 100 and 26 rules each fail on their own",
+    "page checker: pasted scripts never run, files open",
+    "page checker: proposal prints the chosen fixes, nothing is sent",
+    "page checker: WCAG A/AA and layout at three widths",
     "private paths absent and no browser errors"
   ],
   "passed": true,
-  "timestamp": "2026-12-22T19:45:42.505Z"
+  "timestamp": "2026-12-23T12:55:11.899Z"
 }
