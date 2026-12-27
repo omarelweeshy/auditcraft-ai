@@ -22,7 +22,7 @@
     "setup": "node scripts/setup.mjs"
   },
   "dependencies": {
-    "@axe-core/playwright": "4.10.2",
+    "@axe-core/playwright": "4.14.1",
     "axe-core": "4.10.3",
     "bullmq": "6.9.1",
     "ioredis": "5.11.1",
