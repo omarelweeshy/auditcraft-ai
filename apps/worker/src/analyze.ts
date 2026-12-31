@@ -1,9 +1,9 @@
-import { chromium, type Page } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { fixtureOrigin, fixtureResponse } from "./fixture";
+import { fixtureOrigin, fixtureResponse, robotsAllow } from "./fixture";
 import {
   fixtureUrl,
   SafeError,
@@ -26,9 +26,25 @@ export async function analyze(
   cancel: () => Promise<void>,
 ) {
   assertNoLocalBypass(process.env);
+  const dir = path.join(artifactRoot(), auditId);
+  await mkdir(dir, { recursive: true });
   const browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL,
   });
+  try {
+    return await inspectSite(browser, auditId, depth, limits, stage, cancel);
+  } finally {
+    await browser.close();
+  }
+}
+async function inspectSite(
+  browser: Browser,
+  auditId: string,
+  depth: number,
+  limits: Settings["limits"],
+  stage: (s: string, m: string) => Promise<void>,
+  cancel: () => Promise<void>,
+) {
   const context = await browser.newContext({
     serviceWorkers: "block",
     acceptDownloads: false,
@@ -39,9 +55,12 @@ export async function analyze(
   let requests = 0;
   let bytes = 0;
   const start = Date.now();
-  const dir = path.join(artifactRoot(), auditId);
-  await mkdir(dir, { recursive: true });
-  const timer = setTimeout(() => void context.close(), limits.timeoutMs);
+  let axeVersion = "";
+  let late = false;
+  const timer = setTimeout(() => {
+    late = true;
+    void context.close();
+  }, limits.timeoutMs);
   let closed = false;
   const cancellation = setInterval(
     () =>
@@ -106,7 +125,7 @@ export async function analyze(
             ? "Single unthrottled Chromium lab capture of an in-memory fixture"
             : "Deterministic DOM / controlled response inspection",
       tool: options.tool ?? "AuditCraft DOM",
-      toolVersion: options.tool === "axe-core" ? "4.10.3" : "1.0",
+      toolVersion: options.tool === "axe-core" ? axeVersion : "1.0",
       timestamp: new Date().toISOString(),
       deduction: passed ? 0 : (options.deduction ?? 10),
       kind: options.kind ?? "verified",
@@ -114,8 +133,12 @@ export async function analyze(
     });
   };
   const urls = [fixtureOrigin + "/"];
+  const sitemap = fixtureResponse("/sitemap.xml")?.status === 200;
   try {
-    await stage("ROBOTS", "The robots file allows these pages.");
+    const robots = fixtureResponse("/robots.txt")?.body ?? "";
+    if (!robotsAllow(robots, "/"))
+      throw new SafeError("ROBOTS", "The website asks tools not to read it.");
+    await stage("ROBOTS", "The robots file allows this website.");
     for (let i = 0; i < Math.min(depth, limits.maxPages, urls.length); i++) {
       await cancel();
       const url = urls[i];
@@ -176,6 +199,7 @@ export async function analyze(
             if (
               u.origin === fixtureOrigin &&
               !urls.includes(u.href) &&
+              robotsAllow(robots, u.pathname) &&
               fixtureResponse(u.pathname)?.type === "text/html"
             )
               urls.push(u.href);
@@ -267,12 +291,13 @@ export async function analyze(
       );
       await stage("ACCESSIBILITY", `Checking accessibility on page ${i + 1}.`);
       const axe = await new AxeBuilder({ page }).analyze();
+      axeVersion = axe.testEngine.version;
       for (const violation of axe.violations)
         add(
           url,
           "Accessibility",
           violation.help,
-          `${violation.nodes.length} affected elements; rule ${violation.id}`,
+          `${violation.nodes.length} affected element${violation.nodes.length === 1 ? "" : "s"}; rule ${violation.id}`,
           `Resolve axe rule ${violation.id}; validate manually`,
           false,
           {
@@ -359,9 +384,9 @@ export async function analyze(
         url,
         "SEO",
         "Sitemap availability",
-        "Controlled sitemap.xml returns 200",
+        sitemap ? "sitemap.xml returns 200" : "sitemap.xml is missing",
         "An accessible sitemap",
-        true,
+        sitemap,
       );
       const broken = dom.links.filter((l) => {
         try {
@@ -419,7 +444,8 @@ export async function analyze(
           const r = e.getBoundingClientRect();
           return r.width > 0 && r.height > 0 && (r.width < 24 || r.height < 24);
         }).length,
-        zoom: /maximum-scale\s*=\s*1|user-scalable\s*=\s*no/i.test(
+        // Below 2 people cannot zoom to 200%, which WCAG 1.4.4 asks for.
+        zoom: /maximum-scale\s*=\s*[01](\.\d+)?\s*(,|;|$)|user-scalable\s*=\s*(no|0)/i.test(
           document
             .querySelector('meta[name="viewport"]')
             ?.getAttribute("content") ?? "",
@@ -494,10 +520,16 @@ export async function analyze(
     if (closed) throw new SafeError("CANCELLED");
     if (requests > limits.maxRequests) throw new SafeError("REQUEST_LIMIT");
     return { evidence, captures, requests, bytes };
+  } catch (e) {
+    if (late)
+      throw new SafeError(
+        "TIME_LIMIT",
+        `The audit took longer than ${limits.timeoutMs / 1000} seconds. You can raise the limit in Settings.`,
+      );
+    throw e;
   } finally {
     clearTimeout(timer);
     clearInterval(cancellation);
-    await browser.close();
   }
 }
 async function inspect(page: Page) {

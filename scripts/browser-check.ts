@@ -47,6 +47,18 @@ try {
   });
   await page.getByRole("tab", { name: "Review", exact: false }).click();
   await page.getByLabel("Finding title").waitFor();
+  // An edit survives opening another finding, and the address survives a reload.
+  await page.getByLabel("Your notes").fill("Half a sentence");
+  await page.locator(".finding-item").nth(1).click();
+  assert.equal(await page.getByLabel("Your notes").inputValue(), "");
+  await page.locator(".finding-item").first().click();
+  assert.equal(
+    await page.getByLabel("Your notes").inputValue(),
+    "Half a sentence",
+  );
+  await page.reload();
+  await page.getByLabel("Finding title").waitFor();
+  results.push("Unsaved edits and the open audit are kept");
   await page
     .getByLabel("Your notes")
     .fill("Manually inspected the captured fixture.");
@@ -123,7 +135,7 @@ try {
   );
   await page.setViewportSize({ width: 1500, height: 1100 });
   await page
-    .getByRole("button", { name: "Automation", exact: false })
+    .getByRole("button", { name: "Audit runs", exact: false })
     .first()
     .click();
   await page.getByRole("heading", { name: "Audit runs" }).waitFor();
@@ -131,7 +143,7 @@ try {
     path: "output/screenshots/automation-desktop.png",
     fullPage: true,
   });
-  results.push("Automation and failure views");
+  results.push("Audit runs and failure views");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("Business name", { exact: true }).waitFor();
   results.push("Settings form");

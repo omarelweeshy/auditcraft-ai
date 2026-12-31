@@ -129,6 +129,20 @@ export function validateGenerated(
     throw new SafeError("UNSUPPORTED_CLAIM");
   return f;
 }
+/** Promises that a website check cannot prove. */
+export const unsupportedClaim = (text: string) =>
+  /guarantee|certifi|legally compliant|will (increase|improve|boost)|revenue (increase|growth)|competitor/i.test(
+    text,
+  );
+/** The numbers in a text: "1,800", "٨" and "0.10" are read as 1800, 8 and 0.1. */
+function numbers(text: string) {
+  const plain = text
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
+  return [...plain.matchAll(/\b(\d+(?:\.\d+)?)(%?)/g)].map(
+    ([, n, percent]) => Number(n) + percent,
+  );
+}
 export function validateReviewed(f: FindingInput, evidence: Evidence[]) {
   if (f.evidenceIds.some((id) => !evidence.some((e) => e.id === id)))
     throw new SafeError("UNSUPPORTED_EVIDENCE");
@@ -138,23 +152,22 @@ export function validateReviewed(f: FindingInput, evidence: Evidence[]) {
     f.businessRelevance,
     f.recommendation,
   ].join(" ");
-  if (
-    /guarantee[ds]?|certified|legally compliant|will (increase|improve|boost)|revenue (increase|growth)|competitor/i.test(
-      text,
-    )
-  )
+  if (unsupportedClaim(text)) throw new SafeError("UNSUPPORTED_CLAIM");
+  const measured = numbers(
+    evidence
+      .filter((e) => f.evidenceIds.includes(e.id))
+      .map((e) => `${e.check} ${e.observed} ${e.expected}`)
+      .join(" "),
+  );
+  // "50" may quote a measured "50%", but not the other way round.
+  const known = new Set([
+    ...measured,
+    ...measured.map((n) => n.replace("%", "")),
+  ]);
+  const invented = numbers(text).find((n) => !known.has(n));
+  if (invented)
     throw new SafeError(
-      "UNSUPPORTED_CLAIM",
-      "Remove guarantees, certification or unsupported commercial claims.",
+      "UNSUPPORTED_NUMBER",
+      `The evidence for this finding does not mention ${invented}.`,
     );
-  const supported = f.evidenceIds
-    .map((id) => evidence.find((e) => e.id === id)!)
-    .map((e) => e.observed + " " + e.expected)
-    .join(" ");
-  for (const n of text.match(/\b\d+(?:\.\d+)?%?/g) ?? [])
-    if (!supported.includes(n))
-      throw new SafeError(
-        "UNSUPPORTED_NUMBER",
-        "Numeric claims must appear in the referenced evidence.",
-      );
 }

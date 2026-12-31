@@ -1,6 +1,6 @@
 import { Queue } from "bullmq";
 export function connection() {
-  const u = new URL(process.env.REDIS_URL ?? "redis://localhost:56379");
+  const u = new URL(process.env.REDIS_URL ?? "redis://localhost:46379");
   return {
     host: u.hostname,
     port: Number(u.port || 6379),

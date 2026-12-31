@@ -7,7 +7,9 @@ import {
   fixtureUrl,
   assertNoLocalBypass,
   safeFailure,
+  SafeError,
 } from "../packages/core/src/security";
+import { fixtureResponse, robotsAllow } from "../apps/worker/src/fixture";
 const publicDns = async () => [{ address: "93.184.216.34", family: 4 }];
 test("accepts public HTTPS with a resolved global address", async () => {
   assert.equal(
@@ -110,5 +112,38 @@ test("raw infrastructure errors are sanitized", () => {
     !JSON.stringify(
       safeFailure(new Error("password=secret db.internal")),
     ).includes("secret"),
+  );
+});
+test("known problems say what to do, unknown ones say nothing about the system", () => {
+  assert.match(safeFailure(new SafeError("PDF_NOT_READY")).message, /PDF/);
+  assert.equal(
+    safeFailure(new Error("connect ECONNREFUSED 10.0.0.5"), "Try again.")
+      .message,
+    "Try again.",
+  );
+});
+test("robots rules: longest match wins, groups share rules, other crawlers are ignored", () => {
+  const rules = `User-agent: other
+Disallow: /
+User-agent: someone
+User-agent: *   # everyone
+Disallow: /private
+Allow: /private/open
+Disallow: /*.pdf$
+Disallow:`;
+  for (const [path, allowed] of [
+    ["/", true],
+    ["/private", false],
+    ["/private/notes", false],
+    ["/private/open/day", true],
+    ["/files/a.pdf", false],
+    ["/files/a.pdf.html", true],
+  ] as const)
+    assert.equal(robotsAllow(rules, path), allowed, path);
+  assert.equal(robotsAllow("", "/"), true);
+  assert.equal(robotsAllow("User-agent: *\nDisallow: /", "/about"), false);
+  assert.equal(
+    robotsAllow(fixtureResponse("/robots.txt")!.body, "/about"),
+    true,
   );
 });

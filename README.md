@@ -16,7 +16,7 @@ AuditCraft reduces the repetitive work behind a freelancer's website review: cap
 
 ## Run locally
 
-Requirements: Node.js 22+ (Node 24 used locally), Docker Desktop with Linux containers, npm, approximately 3 GB of free disk space for the browser image. Ports 3100, 55432 and 56379 must be free.
+Requirements: Node.js 22+ (Node 24 used locally), Docker Desktop with Linux containers, npm, approximately 3 GB of free disk space for the browser image. Ports 3100, 45432 and 46379 must be free.
 
 ```powershell
 cd D:\Projects\auditcraft-ai
@@ -50,12 +50,12 @@ Do not run a host worker and a Compose worker simultaneously while conducting cr
 ## Implemented workflow
 
 - Password-protected dashboard, prospect history/statuses, audit queue and stage timeline.
-- Durable PostgreSQL records plus BullMQ retries, cancellation, worker heartbeat and SQL-outbox reconciliation.
+- Durable PostgreSQL records plus BullMQ retries, cancellation, worker heartbeat and SQL-outbox reconciliation. A cancelled audit stays cancelled, and a PDF that failed can be tried again.
 - Isolated Chromium fixture captures at 1440×1000 and 390×844, both full-page and above the fold.
-- axe-core accessibility, DOM metadata/structure/mobile checks, controlled response-header inspection and PerformanceObserver lab values.
+- axe-core accessibility, DOM metadata/structure/mobile checks, robots and sitemap checks, controlled response-header inspection and PerformanceObserver lab values.
 - Evidence records with provenance, confidence, severity, expected value, timestamp and explicit scoring deductions.
 - Replaceable explanation-provider interface with a strict deterministic template provider. **No live LLM integration.**
-- Split screenshot/finding review, manual findings, revision history, approval/rejection and display order.
+- Split screenshot/finding review, manual findings, revision history, approval/rejection and display order. Edits that are not saved yet stay when you open another finding, and every page and tab has its own address, so reload and Back work.
 - Configurable branding, services, limits and scoring weights.
 - Immutable HTML/report snapshots, asynchronous branded PDF, screenshots, evidence references and scoring ledger.
 - Editable, revisioned outreach drafts derived from approved report findings; text export only.
@@ -101,6 +101,8 @@ docker compose exec -e API_BASE=http://web:3100 -e WORKER_URL=http://worker:3101
 
 The integration runner uses `API_BASE` for container addressing and retains `APP_URL` as the CSRF origin.
 
+`npm test` also runs the database tests when a PostgreSQL server answers at `DATABASE_URL`. They work in their own temporary schema and skip themselves when no server answers. CI always runs them. `npm run test:accessibility` runs axe on every page and tab at desktop and phone size, and needs one finished audit.
+
 Tests create fictional data and reports. They do not delete existing history. For detailed actual results and untested boundaries, read [verification](docs/VERIFICATION.md). Compilation alone is not a workflow test. The sample PDF is rendered and visually reviewed separately.
 
 ## Production limitations
@@ -114,6 +116,6 @@ Tests create fictional data and reports. They do not delete existing history. Fo
 
 ## Engineering references
 
-[Architecture decision](docs/ADR-001.md) · [Architecture and data flow](docs/ARCHITECTURE.md) · [Reviewer guide](docs/REVIEWER-GUIDE.md) · [API](docs/API.md) · [Worker](docs/WORKER.md) · [Report methodology](docs/REPORT-METHODOLOGY.md) · [Case study](docs/CASE-STUDY.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+[Architecture decision](docs/ADR-001.md) · [Architecture and data flow](docs/ARCHITECTURE.md) · [Reviewer guide](docs/REVIEWER-GUIDE.md) · [API](docs/API.md) · [Worker](docs/WORKER.md) · [Report methodology](docs/REPORT-METHODOLOGY.md) · [Case study](docs/CASE-STUDY.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md)
 
 License: MIT.

@@ -1,5 +1,12 @@
 "use client";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import {
   categories,
   stages,
@@ -20,10 +27,53 @@ const reportSections = [
 type View =
   | "Overview"
   | "Prospects"
-  | "Automation"
+  | "Audit runs"
   | "Settings"
   | "New audit"
   | "Workspace";
+const paths: Record<string, View> = {
+  overview: "Overview",
+  prospects: "Prospects",
+  runs: "Audit runs",
+  settings: "Settings",
+  new: "New audit",
+};
+const tabs = [
+  "Review",
+  "Evidence",
+  "Captures",
+  "Timeline",
+  "Report",
+  "History",
+];
+const watchAddress = (changed: () => void) => {
+  window.addEventListener("hashchange", changed);
+  return () => window.removeEventListener("hashchange", changed);
+};
+/** The place in the app lives in the address, so reload, Back and bookmarks work. */
+function usePlace() {
+  const hash = useSyncExternalStore(
+    watchAddress,
+    () => window.location.hash,
+    () => "",
+  );
+  const [page, id, tab] = hash.replace(/^#\/?/, "").split("/");
+  const auditId = page === "audit" && id ? id : null;
+  return {
+    view: auditId ? ("Workspace" as View) : (paths[page] ?? "Overview"),
+    auditId,
+    tab: tabs.find((t) => t.toLowerCase() === tab) ?? tabs[0],
+  };
+}
+const go = (view: View) => {
+  window.location.hash =
+    "/" + Object.keys(paths).find((k) => paths[k] === view);
+};
+const open = (id: string, tab = tabs[0]) => {
+  window.location.hash = `/audit/${id}/${tab.toLowerCase()}`;
+};
+const finished = (status: string) =>
+  ["FAILED", "CANCELLED", "COMPLETE", "REVIEW_REQUIRED"].includes(status);
 const label = (s: string) => s.replaceAll("_", " ").toLowerCase();
 const date = (s: string) =>
   new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -51,7 +101,7 @@ function Icon({ name }: { name: string }) {
         <path d="M2 21v-3a7 7 0 0 1 14 0v3m0-17a4 4 0 0 1 0 8m4 9v-3a7 7 0 0 0-3-6" />
       </>
     ),
-    Automation: (
+    "Audit runs": (
       <>
         <path d="m13 2-9 12h7l-1 8 10-12h-7z" />
       </>
@@ -80,15 +130,23 @@ function Icon({ name }: { name: string }) {
 export default function Workspace() {
   const [auth, setAuth] = useState<"loading" | "out" | "in">("loading"),
     [csrf, setCsrf] = useState(""),
-    [view, setView] = useState<View>("Overview"),
     [dashboard, setDashboard] = useState<any>(null),
-    [audit, setAudit] = useState<any>(null),
-    [auditId, setAuditId] = useState<string | null>(null),
-    [tab, setTab] = useState("Review"),
+    [loaded, setLoaded] = useState<any>(null),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [settings, setSettings] = useState<Settings | null>(null);
+  const { view, auditId, tab } = usePlace();
+  // An answer about the audit that was open before must not show up here.
+  const audit = loaded?.id === auditId ? loaded : null;
+  const problem = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) problem.current?.scrollIntoView({ block: "center" });
+  }, [error]);
+  useEffect(() => {
+    setError("");
+    setNotice("");
+  }, [view, auditId]);
   const api = useCallback(
     async (url: string, method = "GET", data?: unknown, key?: string) => {
       const res = await fetch("/api/" + url, {
@@ -100,10 +158,12 @@ export default function Workspace() {
         },
         ...(data ? { body: JSON.stringify(data) } : {}),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 401) setAuth("out");
-        throw new Error(json.error ?? "Request failed");
+        throw new Error(
+          json.error ?? "Something went wrong. Please try again.",
+        );
       }
       return json;
     },
@@ -135,7 +195,7 @@ export default function Workspace() {
   }, [auth, api, refresh]);
   const load = useCallback(
     async (id: string) => {
-      setAudit(await api("audits/" + id));
+      setLoaded(await api("audits/" + id));
     },
     [api],
   );
@@ -156,12 +216,6 @@ export default function Workspace() {
     } finally {
       setBusy(false);
     }
-  }
-  function open(id: string) {
-    setAudit(null);
-    setAuditId(id);
-    setView("Workspace");
-    setTab("Review");
   }
   async function signIn(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -239,18 +293,13 @@ export default function Workspace() {
   const reviewing = audits.filter(
     (a: any) => a.status === "REVIEW_REQUIRED",
   ).length;
-  const queued = audits.filter(
-    (a: any) =>
-      !["REVIEW_REQUIRED", "COMPLETE", "FAILED", "CANCELLED"].includes(
-        a.status,
-      ),
-  ).length;
+  const queued = audits.filter((a: any) => !finished(a.status)).length;
   return (
     <div className="shell">
-      <aside className="sidebar">
+      <aside className="sidebar" aria-label="Workspace">
         <button
           className="brand"
-          onClick={() => setView("Overview")}
+          onClick={() => go("Overview")}
           aria-label="AuditCraft overview"
         >
           <span className="monogram">
@@ -261,16 +310,17 @@ export default function Workspace() {
           </span>
         </button>
         <p className="nav-label">WORKSPACE</p>
-        <nav>
-          {(["Overview", "Prospects", "Automation"] as View[]).map((v) => (
+        <nav aria-label="Pages">
+          {(["Overview", "Prospects", "Audit runs"] as View[]).map((v) => (
             <button
               key={v}
-              onClick={() => setView(v)}
+              onClick={() => go(v)}
               className={view === v ? "active" : ""}
+              aria-current={view === v ? "page" : undefined}
             >
               <Icon name={v} />
               {v}
-              {v === "Automation" && queued > 0 && (
+              {v === "Audit runs" && queued > 0 && (
                 <span className="nav-count">{queued}</span>
               )}
             </button>
@@ -286,10 +336,11 @@ export default function Workspace() {
           </p>
           <small>You approve every finding.</small>
         </div>
-        <nav className="bottom-nav">
+        <nav className="bottom-nav" aria-label="Settings and account">
           <button
-            onClick={() => setView("Settings")}
+            onClick={() => go("Settings")}
             className={view === "Settings" ? "active" : ""}
+            aria-current={view === "Settings" ? "page" : undefined}
           >
             <Icon name="Settings" />
             Settings
@@ -333,7 +384,7 @@ export default function Workspace() {
         </header>
         <main className="content">
           {error && (
-            <div className="error" role="alert">
+            <div className="error" role="alert" ref={problem}>
               {error}
               <button onClick={() => setError("")} aria-label="Dismiss error">
                 ×
@@ -356,10 +407,7 @@ export default function Workspace() {
                       : "Everyone you have checked a website for."}
                   </p>
                 </div>
-                <button
-                  className="primary"
-                  onClick={() => setView("New audit")}
-                >
+                <button className="primary" onClick={() => go("New audit")}>
                   ＋ New audit
                 </button>
               </div>
@@ -404,7 +452,7 @@ export default function Workspace() {
                       <p>Try one on the sample website, Fieldwork Studio.</p>
                       <button
                         className="secondary"
-                        onClick={() => setView("New audit")}
+                        onClick={() => go("New audit")}
                       >
                         Start an audit ↗
                       </button>
@@ -518,14 +566,13 @@ export default function Workspace() {
                       crypto.randomUUID(),
                     );
                     await refresh();
-                    open(a.id);
-                    setTab("Timeline");
+                    open(a.id, "Timeline");
                   })
                 }
               />
             </>
           )}
-          {view === "Automation" && (
+          {view === "Audit runs" && (
             <>
               <div className="page-heading">
                 <div>
@@ -567,35 +614,21 @@ export default function Workspace() {
                         disabled={busy}
                         onClick={() =>
                           void work(async () => {
-                            if (
-                              [
-                                "FAILED",
-                                "CANCELLED",
-                                "COMPLETE",
-                                "REVIEW_REQUIRED",
-                              ].includes(a.status)
-                            ) {
+                            if (finished(a.status)) {
                               const run = await api(
                                 `audits/${a.id}/retry`,
                                 "POST",
                                 {},
                                 crypto.randomUUID(),
                               );
-                              open(run.id);
+                              open(run.id, "Timeline");
                             } else
                               await api(`audits/${a.id}/cancel`, "POST", {});
                             await refresh();
                           })
                         }
                       >
-                        {[
-                          "FAILED",
-                          "CANCELLED",
-                          "COMPLETE",
-                          "REVIEW_REQUIRED",
-                        ].includes(a.status)
-                          ? "New version"
-                          : "Cancel"}
+                        {finished(a.status) ? "New version" : "Cancel"}
                       </button>
                     </div>
                   ))}
@@ -623,10 +656,7 @@ export default function Workspace() {
               <>
                 <div className="page-heading audit-heading">
                   <div>
-                    <button
-                      className="back"
-                      onClick={() => setView("Prospects")}
-                    >
+                    <button className="back" onClick={() => go("Prospects")}>
                       ← All prospects
                     </button>
                     <h1>
@@ -654,7 +684,7 @@ export default function Workspace() {
                             {},
                             crypto.randomUUID(),
                           );
-                          open(a.id);
+                          open(a.id, "Timeline");
                           await refresh();
                         })
                       }
@@ -667,257 +697,279 @@ export default function Workspace() {
                   className="workspace-tabs"
                   role="tablist"
                   aria-label="Prospect workspace"
+                  onKeyDown={(e) => {
+                    const i = tabs.indexOf(tab);
+                    const next =
+                      e.key === "ArrowRight"
+                        ? (i + 1) % tabs.length
+                        : e.key === "ArrowLeft"
+                          ? (i + tabs.length - 1) % tabs.length
+                          : e.key === "Home"
+                            ? 0
+                            : e.key === "End"
+                              ? tabs.length - 1
+                              : -1;
+                    if (next < 0) return;
+                    e.preventDefault();
+                    open(audit.id, tabs[next]);
+                    document.getElementById(`tab-${tabs[next]}`)?.focus();
+                  }}
                 >
-                  {[
-                    "Review",
-                    "Evidence",
-                    "Captures",
-                    "Timeline",
-                    "Report",
-                    "History",
-                  ].map((t) => (
+                  {tabs.map((t) => (
                     <button
                       key={t}
+                      id={`tab-${t}`}
                       role="tab"
                       aria-selected={tab === t}
+                      aria-controls="audit-panel"
+                      tabIndex={tab === t ? 0 : -1}
                       className={tab === t ? "active" : ""}
-                      onClick={() => setTab(t)}
+                      onClick={() => open(audit.id, t)}
                     >
                       {t}
                       {t === "Review" && <span>{audit.findings.length}</span>}
                     </button>
                   ))}
                 </div>
-                {tab === "Review" && (
-                  <Review
-                    audit={audit}
-                    busy={busy}
-                    save={(f, approval) =>
-                      void work(async () => {
-                        const {
-                          id,
-                          auditId: _auditId,
-                          approval: _approval,
-                          revision,
-                          ...input
-                        } = f;
-                        await api("findings/" + id, "PUT", {
-                          finding: input,
-                          approval,
-                          revision,
-                        });
-                        await load(audit.id);
-                        setNotice("Finding saved.");
-                      })
-                    }
-                    revisions={(id) => api(`findings/${id}/revisions`)}
-                    manual={(f) =>
-                      void work(async () => {
-                        await api(`audits/${audit.id}/findings`, "POST", f);
-                        await load(audit.id);
-                        setNotice("Finding added.");
-                      })
-                    }
-                  />
-                )}
-                {tab === "Evidence" && (
-                  <EvidenceExplorer
-                    evidence={audit.evidence}
-                    findings={audit.findings}
-                  />
-                )}
-                {tab === "Captures" && (
-                  <div className="capture-grid">
-                    {audit.captures.map((c: any) => (
-                      <section className="panel" key={c.id}>
-                        <h2>{c.title}</h2>
-                        <div className="capture-pair">
-                          {["desktop", "mobile"].map((v) => (
-                            <a
-                              key={v}
-                              href={"/api/artifacts/" + c.screenshots[v]}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              <img
-                                src={"/api/artifacts/" + c.screenshots[v]}
-                                alt={`${v} full-page capture of ${c.title}`}
-                              />
-                              <span>
-                                {v} · {c.viewports[v].width} ×{" "}
-                                {c.viewports[v].height}
-                              </span>
-                            </a>
-                          ))}
-                        </div>
-                        <p className="fine">
-                          {c.robots} · {new Date(c.timestamp).toLocaleString()}
-                        </p>
-                        {c.warnings.map((w: string) => (
-                          <p key={w} className="fine">
-                            {w}
+                <div
+                  id="audit-panel"
+                  role="tabpanel"
+                  aria-labelledby={`tab-${tab}`}
+                >
+                  {tab === "Review" && (
+                    <Review
+                      audit={audit}
+                      busy={busy}
+                      save={(f, approval) =>
+                        void work(async () => {
+                          const {
+                            id,
+                            auditId: _auditId,
+                            approval: _approval,
+                            revision,
+                            ...input
+                          } = f;
+                          await api("findings/" + id, "PUT", {
+                            finding: input,
+                            approval,
+                            revision,
+                          });
+                          await load(audit.id);
+                          setNotice("Finding saved.");
+                        })
+                      }
+                      revisions={(id) => api(`findings/${id}/revisions`)}
+                      manual={(f) =>
+                        void work(async () => {
+                          await api(`audits/${audit.id}/findings`, "POST", f);
+                          await load(audit.id);
+                          setNotice("Finding added.");
+                        })
+                      }
+                    />
+                  )}
+                  {tab === "Evidence" && (
+                    <EvidenceExplorer
+                      evidence={audit.evidence}
+                      findings={audit.findings}
+                    />
+                  )}
+                  {tab === "Captures" && (
+                    <div className="capture-grid">
+                      {audit.captures.map((c: any) => (
+                        <section className="panel" key={c.id}>
+                          <h2>{c.title}</h2>
+                          <div className="capture-pair">
+                            {["desktop", "mobile"].map((v) => (
+                              <a
+                                key={v}
+                                href={"/api/artifacts/" + c.screenshots[v]}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <img
+                                  src={"/api/artifacts/" + c.screenshots[v]}
+                                  alt={`${v} full-page capture of ${c.title}`}
+                                />
+                                <span>
+                                  {v} · {c.viewports[v].width} ×{" "}
+                                  {c.viewports[v].height}
+                                </span>
+                              </a>
+                            ))}
+                          </div>
+                          <p className="fine">
+                            {c.robots} ·{" "}
+                            {new Date(c.timestamp).toLocaleString()}
                           </p>
-                        ))}
-                      </section>
-                    ))}
-                  </div>
-                )}
-                {tab === "Timeline" && (
-                  <div className="timeline-grid">
-                    <section className="panel">
-                      <h2>Timeline</h2>
-                      <ol className="timeline">
-                        {stages.map((s, i) => {
-                          const events = audit.events.filter(
-                            (e: any) => e.stage === s,
-                          );
-                          return (
-                            <li key={s} className={events.length ? "done" : ""}>
-                              <span>
-                                {events.length
-                                  ? "✓"
-                                  : String(i + 1).padStart(2, "0")}
-                              </span>
-                              <div>
-                                <strong>{label(s)}</strong>
-                                <p>{events.at(-1)?.message ?? "Waiting"}</p>
-                              </div>
-                              {events.length > 0 && (
-                                <time>{stamp(events.at(-1).created_at)}</time>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ol>
-                    </section>
-                    <section className="panel">
-                      <h2>Run details</h2>
-                      <dl>
-                        <dt>Correlation ID</dt>
-                        <dd className="mono">{audit.id}</dd>
-                        <dt>Attempts</dt>
-                        <dd>{audit.attempts} / 3</dd>
-                        <dt>Pages checked</dt>
-                        <dd>
-                          {audit.captures.length} / {audit.config.input.depth}
-                        </dd>
-                        <dt>Request budget</dt>
-                        <dd>
-                          {audit.config.limits?.maxRequests ?? "Not recorded"}
-                        </dd>
-                        <dt>Time budget</dt>
-                        <dd>
-                          {audit.config.limits
-                            ? `${audit.config.limits.timeoutMs / 1000}s`
-                            : "Not recorded"}
-                        </dd>
-                        <dt>Explanation provider</dt>
-                        <dd>Templates</dd>
-                      </dl>
-                      {audit.error && (
-                        <div className="error">{audit.error.message}</div>
-                      )}
-                      {![
-                        "COMPLETE",
-                        "REVIEW_REQUIRED",
-                        "CANCELLED",
-                        "FAILED",
-                      ].includes(audit.status) && (
-                        <button
-                          className="secondary"
-                          disabled={busy}
-                          onClick={() =>
-                            void work(async () => {
-                              await api(
-                                `audits/${audit.id}/cancel`,
-                                "POST",
-                                {},
-                              );
-                              await load(audit.id);
-                            })
-                          }
-                        >
-                          Cancel audit
-                        </button>
-                      )}
-                    </section>
-                  </div>
-                )}
-                {tab === "Report" && (
-                  <ReportEditor
-                    audit={audit}
-                    busy={busy}
-                    api={api}
-                    act={work}
-                    onFinalized={() => load(audit.id)}
-                  />
-                )}
-                {tab === "History" && (
-                  <section className="panel">
-                    <div className="section-title">
-                      <h2>History</h2>
-                      <label>
-                        Prospect status
-                        <select
-                          value={audit.prospect_status}
-                          onChange={(e) =>
-                            void work(async () => {
-                              await api(
-                                "prospects/" + audit.prospect_id,
-                                "PUT",
-                                { status: e.target.value },
-                              );
-                              await load(audit.id);
-                            })
-                          }
-                        >
-                          {[
-                            "NEW",
-                            "AUDITING",
-                            "REVIEW_REQUIRED",
-                            "REPORT_READY",
-                            "PROPOSAL_READY",
-                            "CONTACTED",
-                            "WON",
-                            "LOST",
-                            "ARCHIVED",
-                          ].map((s) => (
-                            <option key={s}>{s}</option>
+                          {c.warnings.map((w: string) => (
+                            <p key={w} className="fine">
+                              {w}
+                            </p>
                           ))}
-                        </select>
-                      </label>
+                        </section>
+                      ))}
                     </div>
-                    <div className="version-links">
-                      {audits
-                        .filter((a: any) => a.prospect_id === audit.prospect_id)
-                        .map((a: any) => (
+                  )}
+                  {tab === "Timeline" && (
+                    <div className="timeline-grid">
+                      <section className="panel">
+                        <h2>Timeline</h2>
+                        <ol className="timeline">
+                          {stages.map((s, i) => {
+                            const events = audit.events.filter(
+                              (e: any) => e.stage === s,
+                            );
+                            return (
+                              <li
+                                key={s}
+                                className={events.length ? "done" : ""}
+                              >
+                                <span>
+                                  {events.length
+                                    ? "✓"
+                                    : String(i + 1).padStart(2, "0")}
+                                </span>
+                                <div>
+                                  <strong>{label(s)}</strong>
+                                  <p>{events.at(-1)?.message ?? "Waiting"}</p>
+                                </div>
+                                {events.length > 0 && (
+                                  <time>{stamp(events.at(-1).created_at)}</time>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      </section>
+                      <section className="panel">
+                        <h2>Run details</h2>
+                        <dl>
+                          <dt>Correlation ID</dt>
+                          <dd className="mono">{audit.id}</dd>
+                          <dt>Attempts</dt>
+                          <dd>{audit.attempts} / 3</dd>
+                          <dt>Pages checked</dt>
+                          <dd>
+                            {audit.captures.length} / {audit.config.input.depth}
+                          </dd>
+                          <dt>Request budget</dt>
+                          <dd>
+                            {audit.config.limits?.maxRequests ?? "Not recorded"}
+                          </dd>
+                          <dt>Time budget</dt>
+                          <dd>
+                            {audit.config.limits
+                              ? `${audit.config.limits.timeoutMs / 1000}s`
+                              : "Not recorded"}
+                          </dd>
+                          <dt>Explanation provider</dt>
+                          <dd>Templates</dd>
+                        </dl>
+                        {audit.error && (
+                          <div className="error">{audit.error.message}</div>
+                        )}
+                        {!finished(audit.status) && (
                           <button
-                            className="secondary small"
-                            key={a.id}
-                            onClick={() => open(a.id)}
+                            className="secondary"
+                            disabled={busy}
+                            onClick={() =>
+                              void work(async () => {
+                                await api(
+                                  `audits/${audit.id}/cancel`,
+                                  "POST",
+                                  {},
+                                );
+                                await load(audit.id);
+                              })
+                            }
                           >
-                            Audit v{a.version} · {label(a.status)}
+                            Cancel audit
                           </button>
-                        ))}
+                        )}
+                      </section>
                     </div>
-                    {audit.events.map((e: any, i: number) => (
-                      <div className="history-row" key={i}>
-                        <time>
-                          {date(e.created_at)} · {stamp(e.created_at)}
-                        </time>
-                        <Badge value={e.stage} />
-                        <p>{e.message}</p>
+                  )}
+                  {tab === "Report" && (
+                    <ReportEditor
+                      audit={audit}
+                      busy={busy}
+                      api={api}
+                      act={work}
+                      onFinalized={() => load(audit.id)}
+                    />
+                  )}
+                  {tab === "History" && (
+                    <section className="panel">
+                      <div className="section-title">
+                        <h2>History</h2>
+                        <label>
+                          Prospect status
+                          <select
+                            value={audit.prospect_status}
+                            onChange={(e) =>
+                              void work(async () => {
+                                await api(
+                                  "prospects/" + audit.prospect_id,
+                                  "PUT",
+                                  { status: e.target.value },
+                                );
+                                await load(audit.id);
+                              })
+                            }
+                          >
+                            {[
+                              "NEW",
+                              "AUDITING",
+                              "REVIEW_REQUIRED",
+                              "REPORT_READY",
+                              "PROPOSAL_READY",
+                              "CONTACTED",
+                              "WON",
+                              "LOST",
+                              "ARCHIVED",
+                            ].map((s) => (
+                              <option key={s} value={s}>
+                                {label(s)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                       </div>
-                    ))}
-                  </section>
-                )}
+                      <div className="version-links">
+                        {audits
+                          .filter(
+                            (a: any) => a.prospect_id === audit.prospect_id,
+                          )
+                          .map((a: any) => (
+                            <button
+                              className="secondary small"
+                              key={a.id}
+                              onClick={() => open(a.id)}
+                            >
+                              Audit v{a.version} · {label(a.status)}
+                            </button>
+                          ))}
+                      </div>
+                      {audit.events.map((e: any, i: number) => (
+                        <div className="history-row" key={i}>
+                          <time>
+                            {date(e.created_at)} · {stamp(e.created_at)}
+                          </time>
+                          <Badge value={e.stage} />
+                          <p>{e.message}</p>
+                        </div>
+                      ))}
+                    </section>
+                  )}
+                </div>
               </>
             ))}
           <footer className="app-footer">
             <span>
               AuditCraft AI <span className="muted">/ Independent project</span>
             </span>
-            <span>Checks public pages only.</span>
+            <span>This version checks its own sample website only.</span>
           </footer>
         </main>
       </div>
@@ -1066,7 +1118,7 @@ function NewAudit({
           {busy ? "Starting…" : "Start audit ↗"}
         </button>
       </form>
-      <aside className="guide">
+      <aside className="guide" aria-label="What happens next">
         <h2>
           What happens
           <br />
@@ -1106,16 +1158,17 @@ function Review({
   revisions: (id: string) => Promise<any>;
 }) {
   const [selected, setSelected] = useState<string | null>(null),
-    [draft, setDraft] = useState<Finding | null>(null),
+    [drafts, setDrafts] = useState<Record<string, Finding>>({}),
     [viewport, setViewport] = useState("desktop"),
     [history, setHistory] = useState<any[]>([]),
     [filter, setFilter] = useState("ALL");
   const current =
     audit.findings.find((f: Finding) => f.id === selected) ?? audit.findings[0];
-  useEffect(() => {
-    setDraft(current ? structuredClone(current) : null);
-    setHistory([]);
-  }, [current?.id, current?.revision]);
+  useEffect(() => setHistory([]), [current?.id, current?.revision]);
+  // Edits stay when another finding is opened, until the finding is saved.
+  const unsaved = (f: Finding) => drafts[f.id]?.revision === f.revision;
+  const draft: Finding | undefined =
+    current && unsaved(current) ? drafts[current.id] : current;
   const refs = draft
     ? audit.evidence.filter((e: Evidence) => draft.evidenceIds.includes(e.id))
     : [];
@@ -1128,16 +1181,19 @@ function Review({
         <h2>
           {audit.evidence.length
             ? "Ready for your review."
-            : ["FAILED", "CANCELLED"].includes(audit.status)
-              ? "This audit failed."
-              : "Checking the website…"}
+            : audit.status === "CANCELLED"
+              ? "You cancelled this audit."
+              : audit.status === "FAILED"
+                ? "This audit failed."
+                : "Checking the website…"}
         </h2>
         <p>
           {audit.evidence.length
             ? "The explanations are missing. You can add a finding yourself."
             : ["FAILED", "CANCELLED"].includes(audit.status)
-              ? (audit.error?.message ??
-                "This audit was cancelled. You can start a new version.")
+              ? audit.status === "FAILED" && audit.error
+                ? audit.error.message
+                : "You can start a new version."
               : "Follow it in the timeline."}
         </p>
         {audit.evidence.length > 0 && (
@@ -1151,7 +1207,7 @@ function Review({
       </section>
     );
   const change = (key: keyof Finding, value: unknown) =>
-    setDraft({ ...draft, [key]: value });
+    setDrafts({ ...drafts, [draft.id]: { ...draft, [key]: value } });
   return (
     <>
       <div className="review-summary">
@@ -1165,10 +1221,11 @@ function Review({
           <small>/ 100</small>
         </div>
         <div>
-          <h3>Website score</h3>
+          <h2>Website score</h2>
           <span className="muted">
-            {audit.evidence.length} observations · {audit.captures.length} pages
-            · {Math.round(audit.score.coverage * 100)}% category coverage
+            {audit.evidence.length} checks · {audit.captures.length}{" "}
+            {audit.captures.length === 1 ? "page" : "pages"} ·{" "}
+            {Math.round(audit.score.coverage * 100)}% of categories measured
           </span>
         </div>
         <div className="review-count">
@@ -1206,7 +1263,7 @@ function Review({
         </div>
       </details>
       <div className="review-layout">
-        <aside className="finding-list">
+        <aside className="finding-list" aria-label="Findings">
           <div className="section-title">
             <p className="eyebrow">FINDINGS</p>
             <select
@@ -1215,7 +1272,9 @@ function Review({
               onChange={(e) => setFilter(e.target.value)}
             >
               {["ALL", "PENDING", "APPROVED", "REJECTED", "EDITED"].map((x) => (
-                <option key={x}>{x}</option>
+                <option key={x} value={x}>
+                  {label(x)}
+                </option>
               ))}
             </select>
           </div>
@@ -1236,6 +1295,7 @@ function Review({
                   <span className="fine">{f.category}</span>
                   <strong>{f.title}</strong>
                   <Badge value={f.approval} />
+                  {unsaved(f) && <span className="fine"> Not saved</span>}
                 </div>
               </button>
             ))}
@@ -1287,7 +1347,12 @@ function Review({
                 </a>
               </div>
               {capture && (
-                <div className={"screenshot " + viewport}>
+                <div
+                  className={"screenshot " + viewport}
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Screenshot"
+                >
                   <img
                     src={"/api/artifacts/" + capture.screenshots[viewport]}
                     alt={`${viewport} evidence capture for the selected finding`}
@@ -1585,7 +1650,7 @@ function ReportEditor({
     (f: Finding) => f.approval === "APPROVED",
   );
   const [summary, setSummary] = useState(
-      "We checked the Fieldwork Studio website and found a few things worth fixing. The approved findings are listed below, with the evidence for each.",
+      `We checked the ${audit.prospect.businessName} website and found a few things worth fixing. The approved findings are listed below, with the evidence for each.`,
     ),
     [included, setIncluded] = useState<string[]>([]),
     [sections, setSections] = useState<string[]>([...reportSections]),
@@ -1599,11 +1664,18 @@ function ReportEditor({
     setIncluded(approved.map((f: Finding) => f.id));
   }, [audit.id, approved.map((f: Finding) => f.id).join(",")]);
   useEffect(() => {
-    if (reportId)
-      void api(`reports/${reportId}/outreach`).then((rows) => {
-        setOutreach({ ...rows[0]?.data, revision: rows[0]?.revision });
-        setOutreachHistory(rows);
-      });
+    if (!reportId) return;
+    let current = true;
+    void act(async () => {
+      const rows = await api(`reports/${reportId}/outreach`);
+      if (!current) return;
+      setOutreach({ ...rows[0]?.data, revision: rows[0]?.revision });
+      setOutreachHistory(rows);
+    });
+    return () => {
+      current = false;
+    };
+    // `act` is new on every render; only another report needs another draft.
   }, [reportId, api]);
   function move(i: number, delta: number) {
     const copy = [...sections];
@@ -1758,6 +1830,20 @@ function ReportEditor({
                     Download PDF ↓
                   </a>
                 )}
+                {r.pdf_status === "FAILED" && (
+                  <button
+                    className="secondary small"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(async () => {
+                        await api(`reports/${r.id}/pdf`, "POST", {});
+                        await onFinalized();
+                      })
+                    }
+                  >
+                    Try again
+                  </button>
+                )}
                 {r.pdf_error && <p className="fine">{r.pdf_error.message}</p>}
               </div>
             ))}
@@ -1841,7 +1927,10 @@ function ReportEditor({
             </button>
           </div>
           <details>
-            <summary>{outreachHistory.length} saved versions</summary>
+            <summary>
+              {outreachHistory.length} saved version
+              {outreachHistory.length === 1 ? "" : "s"}
+            </summary>
             {outreachHistory.map((r) => (
               <div key={r.id}>
                 <strong>Revision {r.revision}</strong>
@@ -1866,6 +1955,7 @@ function SettingsForm({
   const [draft, setDraft] = useState(value);
   const set = (key: keyof Settings, v: unknown) =>
     setDraft({ ...draft, [key]: v });
+  const total = Object.values(draft.weights).reduce((a, b) => a + b, 0);
   return (
     <>
       <div className="page-heading">
@@ -1878,7 +1968,10 @@ function SettingsForm({
         className="settings-grid"
         onSubmit={(e) => {
           e.preventDefault();
-          save(draft);
+          save({
+            ...draft,
+            services: draft.services.map((s) => s.trim()).filter(Boolean),
+          });
         }}
       >
         <section className="panel">
@@ -1934,9 +2027,14 @@ function SettingsForm({
               minLength={20}
             />
           </label>
-          <button className="primary" disabled={busy}>
+          <button className="primary" disabled={busy || total !== 100}>
             Save settings
           </button>
+          {total !== 100 && (
+            <p className="fine" role="status">
+              The scoring weights add up to {total}. Make them 100 to save.
+            </p>
+          )}
         </section>
         <div>
           <section className="panel">
@@ -1960,24 +2058,29 @@ function SettingsForm({
               </label>
             ))}
             <p>
-              Total:{" "}
-              <strong>
-                {Object.values(draft.weights).reduce((a, b) => a + b, 0)} / 100
-              </strong>
+              Total: <strong>{total} / 100</strong>
             </p>
           </section>
           <section className="panel settings-limits">
             <h2>Limits & provider</h2>
-            {(["maxPages", "maxRequests", "timeoutMs"] as const).map((k) => (
+            {(
+              [
+                ["maxPages", "Pages per audit", 1, 4, 1],
+                ["maxRequests", "Requests per audit", 10, 100, 1],
+                ["timeoutMs", "Time limit in seconds", 10, 120, 1000],
+              ] as const
+            ).map(([k, name, min, max, unit]) => (
               <label key={k}>
-                {k}
+                {name}
                 <input
                   type="number"
-                  value={draft.limits[k]}
+                  min={min}
+                  max={max}
+                  value={draft.limits[k] / unit}
                   onChange={(e) =>
                     set("limits", {
                       ...draft.limits,
-                      [k]: Number(e.target.value),
+                      [k]: Number(e.target.value) * unit,
                     })
                   }
                 />

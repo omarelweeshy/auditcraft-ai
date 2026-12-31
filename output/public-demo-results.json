@@ -6,11 +6,12 @@
     "original captures and real PDF download",
     "reset, responsive layout and WCAG A/AA checks across four tabs at three widths",
     "page checker: a clean page scores 100 and 26 rules each fail on their own",
+    "page checker: 11 harmless pages raise no false alarm",
     "page checker: pasted scripts never run, files open",
     "page checker: proposal prints the chosen fixes, nothing is sent",
     "page checker: WCAG A/AA and layout at three widths",
     "private paths absent and no browser errors"
   ],
   "passed": true,
-  "timestamp": "2026-12-23T13:53:17.441Z"
+  "timestamp": "2026-12-31T03:19:15.412Z"
 }

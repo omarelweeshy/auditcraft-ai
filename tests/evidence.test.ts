@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { score, weights, type Evidence } from "../packages/core/src/model";
+import {
+  score,
+  weights,
+  settingsInput,
+  inputProblem,
+  type Evidence,
+} from "../packages/core/src/model";
 import {
   MockProvider,
   validateGenerated,
@@ -127,5 +133,49 @@ test("report escapes user text; outreach references approved snapshot findings",
   };
   assert.ok(!renderReport(s).includes("<script>"));
   assert.deepEqual(outreachDraft(s).findingIds, [f.id]);
-  assert.ok(outreachDraft(s).message.includes("Missing"));
+  assert.ok(outreachDraft(s).message.includes(`- ${f.explanation}`));
+});
+test("a number needs the same number in the evidence, not only its digits", () => {
+  const measured = { ...e, observed: "1,440 x 900 px, CLS 0.100, 50% covered" };
+  const say = (explanation: string) => () =>
+    validateReviewed({ ...explain(e), explanation }, [measured]);
+  for (const text of [
+    "The page is 1440 px wide.",
+    "The page is 1,440 px wide.",
+    "The page moves by 0.1 while it loads.",
+    "About 50 percent, or 50%, is covered.",
+    "عرض الصفحة ١٤٤٠ بكسل.",
+    "The H1 heading is missing.",
+  ])
+    assert.doesNotThrow(say(text), text);
+  for (const text of [
+    "4 images are missing.",
+    "The page is 144 px wide.",
+    "It loses 900% of visitors.",
+    "٤ صور ناقصة.",
+  ])
+    assert.throws(say(text), { code: "UNSUPPORTED_NUMBER" }, text);
+});
+test("form errors name the field and the problem", () => {
+  const problem = (change: object) => {
+    const parsed = settingsInput.safeParse({ ...defaultSettings, ...change });
+    return parsed.success ? "" : inputProblem(parsed.error);
+  };
+  assert.equal(problem({}), "");
+  assert.equal(
+    problem({ email: "nobody" }),
+    "Check this: email needs an email address.",
+  );
+  assert.equal(
+    problem({ displayName: "" }),
+    "Check this: display name cannot be empty.",
+  );
+  assert.equal(
+    problem({ disclaimer: "Too short" }),
+    "Check this: disclaimer needs at least 20 characters.",
+  );
+  assert.equal(
+    problem({ weights: { ...weights, SEO: 0 } }),
+    "Check this: weights must add up to 100.",
+  );
 });

@@ -77,20 +77,15 @@ export function renderReport(
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h(s.prospect.businessName)} - AuditCraft report ${s.version}</title><style>@page{size:A4;margin:18mm 17mm 20mm}*{box-sizing:border-box}body{font:12px/1.55 Arial,sans-serif;color:#243a35;background:white;margin:0}a{color:${h(s.settings.brandColor)};overflow-wrap:anywhere}h1,h2,h3{font-family:Georgia,serif;font-weight:400;line-height:1.15}h1{font-size:48px;margin:30px 0}h2{font-size:34px;margin:14px 0 24px}h3{font-size:23px}small{font:16px Arial}.eyebrow{font:10px Arial;letter-spacing:1.8px;text-transform:uppercase;color:${h(s.settings.brandColor)}}.cover{min-height:245mm;display:flex;flex-direction:column;justify-content:space-between;break-after:page}.brand{font-size:18px;font-weight:bold;border-bottom:1px solid #ccc;padding-bottom:20px}.cover img{width:100%;max-height:94mm;object-fit:cover;object-position:top;border:1px solid #ddd;margin:16px 0}.cover .label{background:#eff3ee;padding:9px 15px;display:inline-block}.cover-bottom{border-top:1px solid #bbb;padding-top:20px;display:flex;justify-content:space-between}.note{font-size:10px;color:#58665f}section{margin-top:28px;break-before:auto}section.major{break-before:page}article{margin:24px 0;border-top:1px solid #c9d3cd;padding-top:18px;break-inside:avoid}table{border-collapse:collapse;width:100%;font-size:10px}th,td{padding:9px 8px;text-align:left;border-bottom:1px solid #d9dfda;vertical-align:top}tr{break-inside:avoid}thead{display:table-header-group}li{padding:7px 0}.evidence{background:#f1f4ef;padding:8px 14px;font-size:10px;overflow-wrap:anywhere}.ref{font:9px monospace;color:#526b5a}p{overflow-wrap:anywhere}@media screen{body{max-width:850px;margin:30px auto;padding:45px;box-shadow:0 5px 60px #ddd}section{margin:60px 0}.cover{min-height:850px}}@media screen and (max-width:600px){body{padding:20px;margin:0;box-shadow:none}h1{font-size:28px;overflow-wrap:anywhere}h2{font-size:26px}.cover{min-height:720px}.brand{font-size:15px}th,td{padding:6px;font-size:9px}}@media print{.cover{height:245mm}h2,h3{break-after:avoid}}</style></head><body><div class="cover"><div class="brand">${h(s.settings.businessName)} <span class="eyebrow"> / WEBSITE AUDITS</span></div><div><p class="eyebrow">SAMPLE WITH MADE-UP DATA</p><h1>Website review<br>and proposal</h1><p style="font-size:20px">Prepared for ${h(s.prospect.businessName)}</p><a href="${h(s.prospect.website)}">${h(s.prospect.website)}</a>${s.screenshot ? `<img src="${h(imageSource(s.screenshot))}" alt="Desktop view of the website">` : ""}<p class="label">Checked by tools, approved by a person</p></div><div class="cover-bottom"><span>${h(s.settings.displayName)}<br>${h(s.createdAt.slice(0, 10))}</span><span>REPORT ${String(s.version).padStart(2, "0")}<br>${s.findings.length} approved findings</span></div></div>${s.sections.map((k) => sections[k] ?? "").join("")}</body></html>`;
 }
 export function outreachDraft(s: ReportSnapshot) {
-  const refs = s.findings.slice(0, 2);
+  // The approved wording, not the raw measurement: a client reads this.
+  const refs = s.findings.slice(0, 3);
   return {
     subject: `A few notes on the ${s.prospect.businessName} website`,
-    message: `Hello${s.prospect.businessName ? ` ${s.prospect.businessName} team` : ""},\n\nI had a look at your website and noticed a few things: ${refs
-      .map((f) =>
-        s.evidence
-          .filter((e) => f.evidenceIds.includes(e.id))
-          .slice(0, 1)
-          .map((e) => `${e.check.toLowerCase()}: ${e.observed}`)
-          .join(""),
-      )
+    message: `Hello ${s.prospect.businessName} team,\n\nI had a look at your website and noticed ${refs.length === 1 ? "one thing" : "a few things"}:\n\n${refs
+      .map((f) => `- ${f.explanation.trim()}`)
       .join(
-        "; ",
-      )}.\n\nThe attached report shows each one and how to fix it.\n\nWould a short call be useful?\n\n${s.settings.displayName}\n${s.settings.businessName}\n${s.settings.email}`,
+        "\n",
+      )}\n\nThe attached report shows ${refs.length === 1 ? "it" : "each one"} and how to fix it.\n\nWould a short call be useful?\n\n${s.settings.displayName}\n${s.settings.businessName}\n${s.settings.email}`,
     findingIds: refs.map((f) => f.id),
     approval: "DRAFT",
     fictional: true,

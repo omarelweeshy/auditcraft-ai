@@ -1,9 +1,25 @@
 import dns from "node:dns/promises";
 import ipaddr from "ipaddr.js";
+// What the person sees when the code that failed gives no message of its own.
+const messages: Record<string, string> = {
+  BODY_LIMIT: "This is too long to save.",
+  EMPTY_BODY: "Nothing was sent.",
+  FIXTURE_URL: "This version only checks its own sample website.",
+  FIXTURE_PATH: "This version only checks its own sample website.",
+  INVALID_ARTIFACT: "This file does not exist.",
+  NOT_FOUND: "This does not exist any more.",
+  NOT_READY: "This audit is not ready yet.",
+  PDF_NOT_READY: "The PDF is still being made. Try again in a moment.",
+  REVISION_CONFLICT: "This changed somewhere else. Reload before saving.",
+  SECTIONS: "Include every report section once.",
+  UNSUPPORTED_CLAIM:
+    "Take out promises such as guarantees or growth. The audit cannot prove them.",
+  UNSUPPORTED_EVIDENCE: "This finding needs evidence from the same audit.",
+};
 export class SafeError extends Error {
   constructor(
     public code: string,
-    message = "Something went wrong. Please try again.",
+    message = messages[code] ?? "Something went wrong. Please try again.",
   ) {
     super(message);
   }
@@ -111,14 +127,14 @@ export function assertNoLocalBypass(env: Record<string, string | undefined>) {
   )
     throw new SafeError("UNSAFE_CONFIGURATION");
 }
-export function safeFailure(error: unknown) {
+/** Never passes on the text of an unexpected error: it may hold addresses or credentials. */
+export function safeFailure(
+  error: unknown,
+  message = "The audit stopped. What was collected is saved.",
+) {
   return error instanceof SafeError
     ? { code: error.code, message: error.message }
-    : {
-        code: "PROCESSING_FAILED",
-        message:
-          "The audit stopped. What was collected is saved. Please retry.",
-      };
+    : { code: "PROCESSING_FAILED", message };
 }
 export const escapeHtml = (s: unknown) =>
   String(s ?? "").replace(

@@ -80,7 +80,7 @@ export const settingsInput = z.object({
     )
     .refine(
       (w) => Object.values(w).reduce((a, b) => a + b, 0) === 100,
-      "Weights must total 100",
+      "must add up to 100",
     ),
   limits: z.object({
     maxPages: z.number().int().min(1).max(4),
@@ -122,6 +122,33 @@ export const prospectInput = z.object({
   simulateAiFailure: z.boolean().default(false),
 });
 export type ProspectInput = z.infer<typeof prospectInput>;
+/** The first problem with some input, in plain words. */
+export function inputProblem(error: z.ZodError) {
+  const issue = error.issues[0];
+  const field = issue.path
+    .filter((x) => typeof x === "string")
+    .join(" ")
+    .replace(/[A-Z]/g, (c) => " " + c.toLowerCase());
+  const size = (origin: string, n: number | bigint) =>
+    origin === "string"
+      ? `${n} character${n === 1 ? "" : "s"}`
+      : origin === "array"
+        ? `${n} item${n === 1 ? "" : "s"}`
+        : String(n);
+  const problem =
+    issue.code === "too_small"
+      ? issue.origin === "string" && issue.minimum === 1
+        ? "cannot be empty"
+        : `needs at least ${size(issue.origin, issue.minimum)}`
+      : issue.code === "too_big"
+        ? `can have at most ${size(issue.origin, issue.maximum)}`
+        : issue.code === "invalid_format" && issue.format === "email"
+          ? "needs an email address"
+          : issue.code === "custom"
+            ? issue.message
+            : "is missing or not valid";
+  return `Check this: ${field || "the form"} ${problem}.`;
+}
 export const stages = [
   "VALIDATING",
   "ROBOTS",

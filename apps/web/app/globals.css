@@ -1,6 +1,6 @@
 :root {
   --ink: #263d36;
-  --muted: #77837c;
+  --muted: #66706a;
   --green: #285b49;
   --paper: #f7f8f4;
   --line: #e0e5dd;
@@ -626,7 +626,7 @@ pre {
 .badge.queued,
 .badge.validating {
   background: #e6edf0;
-  color: #61808a;
+  color: #516b74;
 }
 .badge.medium {
   background: #f5efdd;
@@ -816,7 +816,7 @@ pre {
 .guide ol {
   padding-left: 17px;
   font-size: 13px;
-  color: #75836e;
+  color: #667260;
   line-height: 1.9;
   margin: 28px 0;
 }
@@ -843,18 +843,18 @@ pre {
   border: 0;
   padding: 4px 0 18px;
   font-size: 11px;
-  color: #87967d;
+  color: #697660;
   text-transform: uppercase;
   letter-spacing: 1px;
 }
 .run-row small {
   font-size: 11px;
-  color: #87917f;
+  color: #6c7565;
   margin-top: 6px;
 }
 .back {
   font-size: 11.5px;
-  color: #8b9980;
+  color: #66735c;
   padding: 0;
   margin-bottom: 25px;
 }
@@ -940,7 +940,7 @@ pre {
   margin-top: 25px;
   margin-left: 2px;
 }
-.review-summary h3 {
+.review-summary h2 {
   font-size: 24px;
   margin: 0 0 6px;
 }
@@ -958,11 +958,11 @@ pre {
 }
 .review-count small {
   font: 15px var(--serif);
-  color: #8c9981;
+  color: #67735d;
 }
 .review-count > span {
   font-size: 11.5px;
-  color: #8c9981;
+  color: #67735d;
 }
 .review-layout {
   display: grid;
@@ -1176,7 +1176,7 @@ pre {
   padding: 9px 11px;
 }
 .danger {
-  color: #a16a51;
+  color: #9c674e;
 }
 .history-toggle {
   font-size: 11.5px;
@@ -1217,7 +1217,7 @@ pre {
 .evidence-table small {
   display: block;
   font-size: 11px;
-  color: #859479;
+  color: #69765f;
   margin-top: 5px;
 }
 .check-result {
@@ -1342,7 +1342,7 @@ pre {
 }
 .timeline-grid dt {
   font-size: 11px;
-  color: #8c9a82;
+  color: #6a7760;
   margin-top: 20px;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -1361,7 +1361,7 @@ pre {
 .history-row time {
   font-size: 11px;
   white-space: nowrap;
-  color: #8b9a7d;
+  color: #6a785d;
 }
 .history-row p {
   margin: 0;
@@ -1498,7 +1498,7 @@ pre {
 }
 .login-story > p:not(.eyebrow) {
   font-size: 14px;
-  color: #7a8c6e;
+  color: #5d6b54;
   max-width: 350px;
 }
 .login-grid {
@@ -1510,7 +1510,7 @@ pre {
   padding-top: 24px;
   font-size: 11.5px;
   line-height: 2;
-  color: #7f946f;
+  color: #5c6c50;
 }
 .login-form {
   align-self: center;
@@ -1524,7 +1524,7 @@ pre {
 }
 .login-form p {
   font-size: 13px;
-  color: #7d8e71;
+  color: #69775f;
 }
 .login-form label {
   margin-top: 35px;
@@ -1878,7 +1878,7 @@ pre {
     gap: 15px;
     flex-wrap: wrap;
   }
-  .review-summary h3 {
+  .review-summary h2 {
     font-size: 20px;
   }
   .review-summary .muted {

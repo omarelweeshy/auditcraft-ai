@@ -1,5 +1,6 @@
 import { Pool, type PoolClient } from "pg";
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import {
   defaultSettings,
   type Settings,
@@ -20,7 +21,11 @@ try {
 export const db = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: 10,
+  // Fail instead of waiting for ever when every connection is taken.
+  connectionTimeoutMillis: 10000,
 });
+// An idle connection that breaks must not stop the program. The next query reports the problem.
+db.on("error", () => console.error("Database connection lost; reconnecting."));
 export async function transaction<T>(fn: (c: PoolClient) => Promise<T>) {
   const c = await db.connect();
   try {
@@ -29,16 +34,46 @@ export async function transaction<T>(fn: (c: PoolClient) => Promise<T>) {
     await c.query("COMMIT");
     return v;
   } catch (e) {
-    await c.query("ROLLBACK");
+    // When the connection itself broke, the rollback fails too. Keep the first error.
+    await c.query("ROLLBACK").catch(() => {});
     throw e;
   } finally {
     c.release();
   }
 }
-export async function settings(): Promise<Settings> {
+/** Inside a transaction pass its client: waiting there for a second connection can block for ever. */
+export async function settings(
+  c: Pick<PoolClient, "query"> = db,
+): Promise<Settings> {
   return (
-    (await db.query("SELECT data FROM settings WHERE id=1")).rows[0]?.data ??
+    (await c.query("SELECT data FROM settings WHERE id=1")).rows[0]?.data ??
     defaultSettings
+  );
+}
+/** Moves a prospect along, but never over a status that a person chose. */
+export async function advanceProspect(
+  c: Pick<PoolClient, "query">,
+  id: string,
+  status: "AUDITING" | "REVIEW_REQUIRED" | "REPORT_READY" | "PROPOSAL_READY",
+) {
+  await c.query(
+    "UPDATE prospects SET status=$2,updated_at=now() WHERE id=$1 AND status NOT IN ('CONTACTED','WON','LOST','ARCHIVED')",
+    [id, status],
+  );
+}
+/** After an audit that failed or was cancelled, a prospect goes back to what its other audits say. */
+export async function settleProspect(
+  c: Pick<PoolClient, "query">,
+  auditId: string,
+) {
+  await c.query(
+    `UPDATE prospects p SET updated_at=now(),status=CASE
+       WHEN EXISTS(SELECT 1 FROM audits a WHERE a.prospect_id=p.id AND a.status='COMPLETE') THEN 'REPORT_READY'
+       WHEN EXISTS(SELECT 1 FROM audits a WHERE a.prospect_id=p.id AND a.status='REVIEW_REQUIRED') THEN 'REVIEW_REQUIRED'
+       ELSE 'NEW' END
+     WHERE p.id=(SELECT prospect_id FROM audits WHERE id=$1) AND p.status='AUDITING'
+       AND NOT EXISTS(SELECT 1 FROM audits a WHERE a.prospect_id=p.id AND a.id<>$1 AND a.status NOT IN ('COMPLETE','REVIEW_REQUIRED','FAILED','CANCELLED'))`,
+    [auditId],
   );
 }
 export async function createAudit(
@@ -52,7 +87,7 @@ export async function createAudit(
       await c.query("SELECT * FROM audits WHERE idempotency_key=$1", [key])
     ).rows[0];
     if (existing) return existing;
-    const config = await settings();
+    const config = await settings(c);
     const prospectId = rerunId ?? randomUUID();
     if (rerunId) {
       if (
@@ -83,15 +118,61 @@ export async function createAudit(
         [id, prospectId, key, version, { ...config, input }],
       )
     ).rows[0];
+    await advanceProspect(c, prospectId, "AUDITING");
     await c.query(
-      "UPDATE prospects SET status='AUDITING',updated_at=now() WHERE id=$1",
-      [prospectId],
-    );
-    await c.query(
-      "INSERT INTO events(audit_id,stage,message) VALUES($1,'QUEUED','Audit saved to the durable outbox.')",
+      "INSERT INTO events(audit_id,stage,message) VALUES($1,'QUEUED','Audit saved. The worker will pick it up.')",
       [id],
     );
     return run;
+  });
+}
+export async function cancelAudit(id: string) {
+  return transaction(async (c) => {
+    const row = (
+      await c.query("SELECT status FROM audits WHERE id=$1 FOR UPDATE", [id])
+    ).rows[0];
+    if (!row) throw new SafeError("NOT_FOUND");
+    if (
+      ["COMPLETE", "REVIEW_REQUIRED", "FAILED", "CANCELLED"].includes(
+        row.status,
+      )
+    )
+      return { cancelled: false };
+    await c.query(
+      "UPDATE audits SET cancelled=true,status='CANCELLED',completed_at=now() WHERE id=$1",
+      [id],
+    );
+    await settleProspect(c, id);
+    await c.query(
+      "INSERT INTO events(audit_id,stage,message) VALUES($1,'CANCELLED','You cancelled this audit.')",
+      [id],
+    );
+    return { cancelled: true };
+  });
+}
+export async function addFinding(auditId: string, f: FindingInput) {
+  return transaction(async (c) => {
+    const row = (
+      await c.query("SELECT status FROM audits WHERE id=$1 FOR UPDATE", [
+        auditId,
+      ])
+    ).rows[0];
+    if (!row) throw new SafeError("NOT_FOUND");
+    if (!["REVIEW_REQUIRED", "COMPLETE"].includes(row.status))
+      throw new SafeError("NOT_READY");
+    validateReviewed(
+      f,
+      (
+        await c.query("SELECT data FROM evidence WHERE audit_id=$1", [auditId])
+      ).rows.map((r) => r.data),
+    );
+    const id = randomUUID();
+    await c.query("INSERT INTO findings(id,audit_id,data) VALUES($1,$2,$3)", [
+      id,
+      auditId,
+      f,
+    ]);
+    return { id };
   });
 }
 export async function loadAudit(id: string) {
@@ -160,12 +241,14 @@ export async function editFinding(
         row.audit_id,
       ])
     ).rows.map((r) => r.data);
-    validateReviewed(input, evidence);
+    // A rejected finding never reaches a report, so its wording does not matter.
+    if (approval !== "REJECTED") validateReviewed(input, evidence);
     await c.query(
       "INSERT INTO finding_revisions(finding_id,revision,data,approval) VALUES($1,$2,$3,$4)",
       [id, row.revision, row.data, row.approval],
     );
-    const edited = JSON.stringify(row.data) !== JSON.stringify(input);
+    // Not a comparison of JSON text: the database keeps the fields in its own order.
+    const edited = !isDeepStrictEqual(row.data, { ...input });
     const finalApproval =
       edited && approval === "PENDING" ? "EDITED" : approval;
     await c.query(
@@ -174,7 +257,7 @@ export async function editFinding(
     );
     await c.query(
       "INSERT INTO events(audit_id,stage,message) VALUES($1,'REVIEW',$2)",
-      [row.audit_id, `Finding revision saved (${finalApproval}).`],
+      [row.audit_id, `Finding saved as ${finalApproval.toLowerCase()}.`],
     );
     return { revision: row.revision + 1 };
   });

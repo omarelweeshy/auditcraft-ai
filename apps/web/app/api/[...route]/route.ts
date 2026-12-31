@@ -9,14 +9,20 @@ import {
   transaction,
   settings,
   createAudit,
+  cancelAudit,
+  addFinding,
   loadAudit,
   editFinding,
 } from "../../../../../packages/database/src/index";
-import { finalizeReport } from "../../../../../packages/database/src/reports";
+import {
+  finalizeReport,
+  retryPdf,
+} from "../../../../../packages/database/src/reports";
 import {
   prospectInput,
   settingsInput,
   findingInput,
+  inputProblem,
   score,
   type FindingInput,
 } from "../../../../../packages/core/src/model";
@@ -25,7 +31,7 @@ import {
   safeFailure,
   fixtureUrl,
 } from "../../../../../packages/core/src/security";
-import { validateReviewed } from "../../../../../packages/core/src/provider";
+import { unsupportedClaim } from "../../../../../packages/core/src/provider";
 import { artifactsRoot } from "../../../../../packages/core/src/paths";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -155,22 +161,15 @@ async function handle(
           });
         }
         if (method === "POST" && action === "cancel") {
-          await transaction(async (c) => {
-            await c.query("SELECT id FROM audits WHERE id=$1 FOR UPDATE", [id]);
-            await c.query(
-              "UPDATE audits SET cancelled=true,status='CANCELLED',completed_at=now() WHERE id=$1 AND status NOT IN ('COMPLETE','REVIEW_REQUIRED','FAILED','CANCELLED')",
-              [id],
-            );
-            await c.query(
-              "INSERT INTO events(audit_id,stage,message) VALUES($1,'CANCELLED','Cancellation requested by reviewer.')",
-              [id],
-            );
-          });
-          return NextResponse.json({ ok: true });
+          return NextResponse.json(await cancelAudit(id));
         }
         if (method === "POST" && (action === "retry" || action === "rerun")) {
           const a = await loadAudit(id);
-          const input = { ...a.config.input, simulateFailure: false };
+          const input = {
+            ...a.config.input,
+            simulateFailure: false,
+            simulateAiFailure: false,
+          };
           const key = z
             .string()
             .min(8)
@@ -184,23 +183,7 @@ async function handle(
         if (method === "POST" && action === "findings") {
           const f = findingInput.parse(await body(req));
           if (f.aiGenerated) throw new SafeError("MANUAL_ONLY");
-          return NextResponse.json(
-            await transaction(async (c) => {
-              await c.query("SELECT id FROM audits WHERE id=$1 FOR UPDATE", [
-                id,
-              ]);
-              const a = await loadAudit(id);
-              if (!["REVIEW_REQUIRED", "COMPLETE"].includes(a.status))
-                throw new SafeError("NOT_READY");
-              validateReviewed(f, a.evidence);
-              const findingId = randomUUID();
-              await c.query(
-                "INSERT INTO findings(id,audit_id,data) VALUES($1,$2,$3)",
-                [findingId, id, f],
-              );
-              return { id: findingId };
-            }),
-          );
+          return NextResponse.json(await addFinding(id, f), { status: 201 });
         }
         if (method === "POST" && action === "reports") {
           const input = z
@@ -211,11 +194,7 @@ async function handle(
               screenshot: z.string().nullable(),
             })
             .parse(await body(req));
-          if (
-            /guarantee|certif|will (increase|boost|improve)/i.test(
-              input.summary,
-            )
-          )
+          if (unsupportedClaim(input.summary))
             throw new SafeError("UNSUPPORTED_CLAIM");
           return NextResponse.json(await finalizeReport(id, input), {
             status: 201,
@@ -269,10 +248,11 @@ async function handle(
           ]),
         })
         .parse(await body(req));
-      await db.query(
+      const { rowCount } = await db.query(
         "UPDATE prospects SET status=$2,updated_at=now() WHERE id=$1",
         [id, input.status],
       );
+      if (!rowCount) throw new SafeError("NOT_FOUND");
       return NextResponse.json({ ok: true });
     }
     if (resource === "reports" && id) {
@@ -296,6 +276,8 @@ async function handle(
         if (report.pdf_status !== "READY") throw new SafeError("PDF_NOT_READY");
         return artifact(report.path, true);
       }
+      if (method === "POST" && action === "pdf")
+        return NextResponse.json(await retryPdf(id));
       if (method === "GET" && action === "outreach")
         return NextResponse.json(
           (
@@ -314,9 +296,7 @@ async function handle(
             exported: z.boolean().default(false),
           })
           .parse(await body(req));
-        if (
-          /guarantee|certif|will (increase|boost|improve)/i.test(input.message)
-        )
+        if (unsupportedClaim(`${input.subject} ${input.message}`))
           throw new SafeError("UNSUPPORTED_CLAIM");
         return NextResponse.json(
           await transaction(async (c) => {
@@ -369,25 +349,27 @@ async function handle(
     }
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   } catch (error) {
-    if (error instanceof z.ZodError || error instanceof SyntaxError)
+    if (error instanceof SyntaxError)
       return NextResponse.json(
-        {
-          error: "Invalid input. Check the required fields and allowed values.",
-        },
+        { error: "The request could not be read." },
         { status: 400 },
       );
-    const safe = safeFailure(error);
+    if (error instanceof z.ZodError)
+      return NextResponse.json({ error: inputProblem(error) }, { status: 400 });
+    const safe = safeFailure(error, "Something went wrong. Please try again.");
     return NextResponse.json(
       { error: safe.message, code: safe.code },
       {
         status:
           safe.code === "NOT_FOUND"
             ? 404
-            : safe.code === "REVISION_CONFLICT"
-              ? 409
-              : error instanceof SafeError
-                ? 400
-                : 500,
+            : safe.code === "INVALID_ARTIFACT"
+              ? 404
+              : safe.code === "REVISION_CONFLICT"
+                ? 409
+                : error instanceof SafeError
+                  ? 400
+                  : 500,
       },
     );
   }
@@ -397,7 +379,10 @@ async function artifact(relative: string, pdf: boolean) {
   const file = path.resolve(root, relative);
   if (!file.startsWith(root + path.sep))
     throw new SafeError("INVALID_ARTIFACT");
-  return new Response(await readFile(file), {
+  const content = await readFile(file).catch(() => {
+    throw new SafeError("INVALID_ARTIFACT");
+  });
+  return new Response(content, {
     headers: {
       "Content-Type": pdf ? "application/pdf" : "image/png",
       "Cache-Control": "private, no-store",

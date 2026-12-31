@@ -17,7 +17,10 @@ export type Result = {
   checks: Finding[];
 };
 
-/** Same weights and formula as the full app (packages/core/src/model.ts). */
+/**
+ * Same formula as the full app (packages/core/src/model.ts). Security weighs less here and
+ * technical quality more, because page code does not show the server's security headers.
+ */
 const weights: Record<string, number> = {
   Performance: 25,
   Accessibility: 20,
@@ -35,6 +38,30 @@ const snippet = (el: Element) => {
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`;
 
+/**
+ * Leaves out noscript, as a browser with JavaScript does. DOMParser reads it as normal code, so the
+ * tracking picture that Meta puts there would count as a bad image and end the head early.
+ */
+function withoutNoscript(html: string) {
+  const opening = /<!--|<(script|style|noscript)\b/gi;
+  let kept = "";
+  let from = 0;
+  for (let m = opening.exec(html); m; m = opening.exec(html)) {
+    const closing = m[1] ? new RegExp(`</${m[1]}\\s*>`, "gi") : /-->/g;
+    closing.lastIndex = opening.lastIndex;
+    if (!closing.exec(html)) break;
+    if (m[1]?.toLowerCase() === "noscript") {
+      kept += html.slice(from, m.index);
+      from = closing.lastIndex;
+    }
+    opening.lastIndex = closing.lastIndex;
+  }
+  return kept + html.slice(from);
+}
+
+const countArabic = (text: string) =>
+  (text.match(/[\u0600-\u06FF]/g) ?? []).length;
+
 function named(el: Element) {
   return Boolean(
     el.textContent?.trim() ||
@@ -42,15 +69,25 @@ function named(el: Element) {
     el.getAttribute("aria-labelledby")?.trim() ||
     el.getAttribute("title")?.trim() ||
     el.getAttribute("value")?.trim() ||
-    [...el.querySelectorAll("img[alt], svg title")].some((x) =>
-      (x.getAttribute("alt") ?? x.textContent)?.trim(),
+    [...el.querySelectorAll("img[alt], [aria-label], svg title")].some((x) =>
+      (
+        x.getAttribute("alt") ??
+        x.getAttribute("aria-label") ??
+        x.textContent
+      )?.trim(),
     ),
   );
 }
 
 export function checkHtml(html: string): Result {
-  const doc = new DOMParser().parseFromString(html, "text/html");
+  const doc = new DOMParser().parseFromString(
+    withoutNoscript(html),
+    "text/html",
+  );
   const all = (q: string) => [...doc.querySelectorAll(q)];
+  /** Leaves out what screen readers do not get to see. */
+  const spoken = (q: string) =>
+    all(q).filter((x) => !x.closest('[hidden], [aria-hidden="true"]'));
   const meta = (q: string) =>
     doc.querySelector(q)?.getAttribute("content")?.trim() ?? "";
   const checks: Finding[] = [];
@@ -79,11 +116,11 @@ export function checkHtml(html: string): Result {
 
   const images = all("img");
   const visible = doc.body?.cloneNode(true) as HTMLElement | undefined;
-  visible?.querySelectorAll("script,style,noscript,template").forEach((x) => {
+  visible?.querySelectorAll("script,style,template").forEach((x) => {
     x.remove();
   });
   const words = (visible?.textContent ?? "").replace(/\s+/g, " ").trim();
-  const arabic = (words.match(/[\u0600-\u06FF]/g) ?? []).length;
+  const arabic = countArabic(words);
   const latin = (words.match(/[A-Za-z]/g) ?? []).length;
 
   // Accessibility
@@ -98,9 +135,9 @@ export function checkHtml(html: string): Result {
     'Add the language to the html tag, for example lang="ar" or lang="en".',
   );
   if (arabic > latin && arabic > 20) {
-    const rtl =
-      doc.documentElement.getAttribute("dir") === "rtl" ||
-      doc.body?.getAttribute("dir") === "rtl";
+    const rtl = all('[dir="rtl" i]').some(
+      (x) => countArabic(x.textContent ?? "") > arabic / 2,
+    );
     add(
       "Accessibility",
       "Arabic direction",
@@ -111,11 +148,11 @@ export function checkHtml(html: string): Result {
       'Add dir="rtl" to the html tag.',
     );
   }
-  const noAlt = images.filter(
+  const noAlt = spoken("img").filter(
     (x) =>
       !x.hasAttribute("alt") &&
       !x.getAttribute("aria-label") &&
-      x.getAttribute("aria-hidden") !== "true",
+      !/^(presentation|none)$/i.test(x.getAttribute("role") ?? ""),
   );
   add(
     "Accessibility",
@@ -128,7 +165,7 @@ export function checkHtml(html: string): Result {
     "Some images have no description, so blind visitors and search engines cannot tell what they show.",
     'Add a short alt text to each image. Use alt="" when the image is only decoration.',
   );
-  const fields = all(
+  const fields = spoken(
     "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=image]):not([type=reset]), select, textarea",
   );
   const labels = new Set(all("label[for]").map((x) => x.getAttribute("for")));
@@ -151,7 +188,7 @@ export function checkHtml(html: string): Result {
     "Some form fields have no label. Placeholder text is not enough, because it disappears when people type.",
     "Add a label to every field.",
   );
-  const noName = all("a[href], button").filter((x) => !named(x));
+  const noName = spoken("a[href], button").filter((x) => !named(x));
   add(
     "Accessibility",
     "Buttons and links with names",
@@ -247,13 +284,16 @@ export function checkHtml(html: string): Result {
     "If the page opens from more than one address, Google may count them as separate pages.",
     "Add a canonical link with the address you want people to see.",
   );
-  const robots = meta('meta[name="robots" i]');
+  // "none" is short for noindex and nofollow.
+  const hidden = all('meta[name="robots" i], meta[name="googlebot" i]').some(
+    (x) => /\b(noindex|none)\b/i.test(x.getAttribute("content") ?? ""),
+  );
   add(
     "SEO",
     "Allowed in search",
     20,
-    /noindex/i.test(robots),
-    /noindex/i.test(robots) ? "Hidden from search" : "Yes",
+    hidden,
+    hidden ? "Hidden from search" : "Yes",
     "The page asks search engines not to show it.",
     "Remove noindex if people should be able to find this page.",
   );
@@ -279,14 +319,16 @@ export function checkHtml(html: string): Result {
     "The page is not set to fit phone screens, so the text will look tiny.",
     'Add <meta name="viewport" content="width=device-width, initial-scale=1">.',
   );
+  // People need to be able to zoom to twice the size (WCAG 1.4.4).
+  const largest = /maximum-scale\s*=\s*([\d.]+)/i.exec(viewport)?.[1];
+  const noZoom =
+    /user-scalable\s*=\s*(no|0)/i.test(viewport) || Number(largest ?? 5) < 2;
   add(
     "Mobile experience",
     "Zoom allowed",
     15,
-    /user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0+)?\b/i.test(viewport),
-    /user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0+)?\b/i.test(viewport)
-      ? "Blocked"
-      : "Yes",
+    noZoom,
+    noZoom ? "Blocked" : "Yes",
     "Visitors cannot zoom in to read small text.",
     "Remove maximum-scale and user-scalable from the viewport tag.",
   );
@@ -296,6 +338,8 @@ export function checkHtml(html: string): Result {
     (x) =>
       !x.hasAttribute("async") &&
       !x.hasAttribute("defer") &&
+      // Current browsers skip nomodule scripts.
+      !x.hasAttribute("nomodule") &&
       x.getAttribute("type") !== "module",
   );
   add(
@@ -346,7 +390,9 @@ export function checkHtml(html: string): Result {
 
   // Technical quality
   const ids = new Map<string, Element[]>();
-  all("[id]").forEach((x) => ids.set(x.id, [...(ids.get(x.id) ?? []), x]));
+  all("[id]:not([id=''])").forEach((x) =>
+    ids.set(x.id, [...(ids.get(x.id) ?? []), x]),
+  );
   const repeated = [...ids.values()].filter((x) => x.length > 1);
   add(
     "Technical quality",

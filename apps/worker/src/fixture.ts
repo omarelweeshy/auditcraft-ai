@@ -1,5 +1,36 @@
 export const fixtureOrigin = "https://fixture.auditcraft.test";
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700"><rect width="1200" height="700" fill="#cbc6ae"/><path d="M0 700V480L300 190L700 700" fill="#929a79"/><path d="M440 700V300L810 140L1200 410V700" fill="#f3ecdc"/><path d="M810 140V700H1200V410" fill="#d8c7ad"/><rect x="530" y="380" width="190" height="320" fill="#344a3e"/><path d="M510 700V390Q625 180 740 390V700" fill="none" stroke="#b7a98b" stroke-width="18"/><circle cx="220" cy="145" r="75" fill="#e9b877"/><path d="M990 700V350M990 480Q870 330 890 270Q1040 340 990 480M990 430Q1110 270 1110 230Q940 310 990 430" stroke="#536853" stroke-width="28" fill="none"/></svg>`;
+/** The robots.txt rules for every crawler. The longest matching rule wins, as search engines do it. */
+export function robotsAllow(robots: string, path: string) {
+  let mine = false;
+  let naming = false;
+  let best = { length: -1, allow: true };
+  for (const line of robots.split(/\r?\n/)) {
+    const found = /^\s*(user-agent|allow|disallow)\s*:([^#]*)/i.exec(line);
+    if (!found) continue;
+    const key = found[1].toLowerCase();
+    const value = found[2].trim();
+    if (key === "user-agent") {
+      // Several names in a row share the rules that follow.
+      mine = (naming && mine) || value === "*";
+      naming = true;
+      continue;
+    }
+    naming = false;
+    if (!mine || !value) continue;
+    const pattern = value
+      .replace(/[.+?^{}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, ".*")
+      .replace(/\$(?!$)/g, "\\$");
+    const allow = key === "allow";
+    if (
+      new RegExp("^" + pattern).test(path) &&
+      (value.length > best.length || (value.length === best.length && allow))
+    )
+      best = { length: value.length, allow };
+  }
+  return best.allow;
+}
 export function fixtureResponse(
   path: string,
 ): { body: string; type: string; status: number } | undefined {

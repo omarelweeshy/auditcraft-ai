@@ -286,6 +286,82 @@ try {
   checks.push(
     `page checker: a clean page scores 100 and ${breaks.length} rules each fail on their own`,
   );
+  const pixel = `<noscript><img height="1" width="1" src="http://www.facebook.com/tr?id=1"></noscript>`;
+  const stillGood: [string, string, string][] = [
+    [
+      "a tracking picture for browsers without scripts",
+      "</head>",
+      pixel + "</head>",
+    ],
+    ["the same in the page", "</main>", pixel + "</main>"],
+    [
+      "noscript written by a script",
+      "</main>",
+      "<script>var a='<noscript>'</script></main>",
+    ],
+    [
+      "an icon link with a label",
+      "</main>",
+      '<a href="/ig"><svg aria-label="Instagram"></svg></a></main>',
+    ],
+    ["a decorative picture", ' alt="Brass lamp"', ' role="presentation"'],
+    [
+      "a hidden field",
+      "</main>",
+      '<div hidden><input type="text"></div></main>',
+    ],
+    [
+      "zoom up to five times",
+      "initial-scale=1",
+      "initial-scale=1, maximum-scale=5",
+    ],
+    [
+      "a script for old browsers",
+      "</head>",
+      '<script src="/old.js" nomodule></script></head>',
+    ],
+    [
+      "robots that allow everything",
+      "</head>",
+      '<meta name="robots" content="index, max-image-preview:large"></head>',
+    ],
+    ["empty IDs", "<h2>New</h2>", '<h2 id="">New</h2><p id="">x</p>'],
+    [
+      "Arabic inside a right to left block",
+      "<h2>New</h2>",
+      `<div dir="RTL"><h2>${"مصابيح يدوية من القاهرة ".repeat(20)}</h2></div>`,
+    ],
+  ];
+  for (const [name, from, to] of stillGood) {
+    const changed = goodPage.replace(from, to);
+    assert.notEqual(changed, goodPage, name);
+    await code.fill(changed);
+    await run.click();
+    await page.getByText("This page passed every check.").waitFor();
+    assert.equal(await page.locator(".finding").count(), 0, name);
+  }
+  const alsoBad: [string, string, string][] = [
+    [
+      "Allowed in search",
+      "</head>",
+      '<meta name="googlebot" content="none"></head>',
+    ],
+    ["Zoom allowed", "initial-scale=1", "initial-scale=1, maximum-scale=1.5"],
+    [
+      "Scripts that hold the page",
+      "</head>",
+      pixel + '<script src="/a.js"></script></head>',
+    ],
+  ];
+  for (const [title, from, to] of alsoBad) {
+    await code.fill(goodPage.replace(from, to));
+    await run.click();
+    await page.getByRole("heading", { name: "1 thing to fix" }).waitFor();
+    assert.equal(await page.locator(".finding h3").innerText(), title);
+  }
+  checks.push(
+    `page checker: ${stillGood.length} harmless pages raise no false alarm`,
+  );
   const hostile = `<html lang="en"><body><h1>x</h1><img src="x" onerror="window.hacked=1"><script>window.hacked=1</script></body></html>`;
   await code.fill(hostile);
   await run.click();

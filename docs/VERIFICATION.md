@@ -1,5 +1,21 @@
 # Verification record
 
+## Bug and accessibility pass, 31 December 2026
+
+Run on Windows 11 with Node 24, installed Chrome, and throwaway PostgreSQL 16 and Redis 7 containers. Nothing was deployed.
+
+| Check                                                | Result                                                                                                                 |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `npm test`                                           | 48 pass. 9 of them run against a real database, in a temporary schema                                                  |
+| `npm run typecheck`, `npm run lint`, `npm run build` | Pass                                                                                                                   |
+| `npm run test:integration`                           | 25 checks pass, including an audit cancelled in the middle of a capture                                                |
+| `npm run test:browser`                               | 12 checks pass, no browser errors                                                                                      |
+| `npm run test:accessibility`                         | 24 views (12 pages and tabs at 1500 and 390 px), no axe issues. The first run found issues on all 24, mostly pale text |
+| `npm run test:demo` on the local build               | 10 checks pass. 11 harmless pages raise no false alarm; the version live on that day raised one on 8 of them           |
+| `npm audit --omit=dev`                               | No known problems                                                                                                      |
+
+The problems that were found and fixed are in the [changelog](../CHANGELOG.md). The sample report and PDF in `output/` are still the ones the demo uses, from October.
+
 ## Public Vercel demo, 12 October 2026
 
 The standalone `demo/` app is a static export with no backend routes or runtime secrets. It publishes only curated fictional fixture data, original desktop/mobile captures, and the previously finalized sample PDF. Visitor edits are tab-local; approved findings can be exported as JSON. The PDF is explicitly labeled as an unchanged historical sample.
@@ -65,4 +81,3 @@ Only a **deterministic template provider** was exercised. No OpenAI, Ollama or o
 - GitHub Actions configuration exists but was not executed on GitHub; no remote repository or deployment was created.
 
 The tested result is a functional local fixture MVP. It is not production-ready and must not be presented as a validated live prospect-audit service. The original 9 October verification snapshot preceded GitHub publication. The initial public repository commit is documented above.
-

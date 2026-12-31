@@ -88,7 +88,7 @@ More detailed storage contracts, trust boundaries, and stage flow are in [archit
 | `demo/fixtures/sample.json` | Curated fictional report snapshot published by the demo. |
 | `demo/public/` | Specifically selected public screenshot and PDF files. |
 | `compose.yaml` / `Dockerfile` | Local PostgreSQL, Redis, migration, web, worker services and image. |
-| `tests/` | Unit and policy tests. |
+| `tests/` | Unit, policy and database tests. The database tests need a PostgreSQL server and use a temporary schema. |
 | `scripts/integration.ts` | Authenticated API/database/worker integration suite. |
 | `scripts/browser-check.ts` | Authenticated local app browser workflow checks. |
 | `scripts/demo-check.ts` | Anonymous static demo browser, layout and accessibility checks. |
@@ -100,7 +100,7 @@ The local app router API is documented in [API v1](docs/API.md). To understand f
 
 ## Run the local full app
 
-Requirements: Node.js 22 or newer (Node 24 was used for the recorded verification), npm, Docker Desktop with Linux containers, and about 3 GB free for the browser container. The Compose ports must be free: web `3100`, PostgreSQL `55432`, Redis `56379`.
+Requirements: Node.js 22 or newer (Node 24 was used for the recorded verification), npm, Docker Desktop with Linux containers, and about 3 GB free for the browser container. The Compose ports must be free: web `3100`, PostgreSQL `45432`, Redis `46379` (`POSTGRES_PORT` and `REDIS_PORT` in `.env` change the last two; an `.env` made before 31 December keeps the old ports).
 
 ```powershell
 Set-Location D:\Projects\auditcraft-ai
@@ -159,12 +159,13 @@ The Vercel app deploy and GitHub source push are separate operations. Check the 
 | `npm run setup` | Generate safe local secrets and prepare environment config. It does not start Docker. |
 | `npm run migrate` | Apply database migrations. |
 | `npm run seed` | Add fictional reviewer data; idempotent. |
-| `npm test` | 35 unit/policy tests in the recorded baseline. |
+| `npm test` | 48 tests. The 9 database tests skip themselves when no PostgreSQL server answers at `DATABASE_URL`. |
 | `npm run typecheck` | Root TypeScript check. |
 | `npm run lint` | ESLint across app/packages/scripts/tests and demo source. |
 | `npm run build` | Production build for the full web app. |
 | `npm run test:integration` | Integration check; requires a reachable DB and worker health endpoint. |
 | `npm run test:browser` | Authenticated browser workflow against a running web app. |
+| `npm run test:accessibility` | axe on every page and tab, desktop and phone size. Needs one finished audit. |
 | `npm run build:demo` | Static public demo build. |
 | `npm run test:demo` | Browser validation of local `demo/out` using installed Playwright Chromium. Set `$env:DEMO_URL` in PowerShell to check a deployed demo instead. |
 | `node scripts/check-secrets.mjs` | Checks candidate source files against exact credentials loaded from `.env`; does not detect unknown secrets. |

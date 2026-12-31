@@ -1,15 +1,16 @@
 {
-  "timestamp": "2026-12-22T00:47:42.297Z",
+  "timestamp": "2026-12-31T03:20:20.260Z",
   "passed": [
     "Browser sign-in and dashboard",
     "New audit form through live timeline",
+    "Unsaved edits and the open audit are kept",
     "Split review and human approval",
     "Evidence filter and detail expansion",
     "Protected screenshots load",
     "Report builder, HTML preview and PDF completion",
     "Outreach draft revision",
     "Mobile review, evidence, timeline, report and history without page overflow",
-    "Automation and failure views",
+    "Audit runs and failure views",
     "Settings form",
     "No browser JavaScript errors"
   ]

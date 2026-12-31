@@ -1,8 +1,9 @@
 {
-  "timestamp": "2026-12-22T00:44:36.834Z",
+  "timestamp": "2026-12-31T03:19:16.968Z",
   "passed": [
     "public dashboard denied",
     "unauthorized job creation denied",
+    "wrong passwords sent together lock sign-in",
     "CSRF token and origin enforced",
     "worker uses separate credential",
     "API cannot enable private-site scanning",
@@ -20,13 +21,14 @@
     "worker creates downloadable PDF from approved snapshot",
     "rerun creates a new audit version",
     "cancelled job stops and retains records",
+    "an audit cancelled midway stays cancelled",
     "controlled failure retries and preserves audit identity",
     "provider failure retains evidence and routes to manual review",
     "orphaned SQL outbox row is recovered by reconciliation",
     "secrets absent from representative APIs and report"
   ],
-  "auditId": "135dbf2d-164b-47a1-9d05-833663d9ba9e",
-  "reportId": "a08e0e34-30a6-45a7-8922-553be6a499ef",
+  "auditId": "b38ab59f-64f1-4d1c-82b1-eb2052360d3d",
+  "reportId": "df4543a1-f0aa-4635-a0a6-7032f263f225",
   "limitations": [
     "Actual SIGKILL/BullMQ stale-lock recovery is verified separately.",
     "No external live AI or website integrations."

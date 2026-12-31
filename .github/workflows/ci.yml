@@ -12,11 +12,11 @@ jobs:
             POSTGRES_PASSWORD: local-only,
             POSTGRES_DB: auditcraft,
           }
-        ports: ["55432:5432"]
+        ports: ["45432:5432"]
         options: --health-cmd "pg_isready -U auditcraft" --health-interval 5s --health-retries 20
       redis:
         image: redis:7-alpine
-        ports: ["56379:6379"]
+        ports: ["46379:6379"]
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
     steps:
       - uses: actions/checkout@v7
@@ -34,6 +34,7 @@ jobs:
           for i in $(seq 1 40); do curl -fsS http://localhost:3100 >/dev/null && break; sleep 2; done
           npm run test:integration
           npm run test:browser
+          npm run test:accessibility
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: verification-artifacts, path: output/ }

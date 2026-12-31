@@ -4,7 +4,12 @@ import { timingSafeEqual, randomUUID } from "node:crypto";
 import { readFile, mkdir, rename } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
-import { db, transaction } from "../../../packages/database/src/index";
+import {
+  db,
+  transaction,
+  advanceProspect,
+  settleProspect,
+} from "../../../packages/database/src/index";
 import { auditQueue, connection } from "../../../packages/core/src/queue";
 import {
   MockProvider,
@@ -100,10 +105,12 @@ async function pdf(reportId: string) {
       "UPDATE artifacts SET status='READY',path=$2,error=NULL WHERE report_id=$1",
       [reportId, `reports/${reportId}.pdf`],
     );
-    await db.query(
-      "UPDATE prospects SET status='PROPOSAL_READY' WHERE id=(SELECT prospect_id FROM audits WHERE id=$1)",
-      [snapshot.auditId],
-    );
+    const { prospect_id } = (
+      await db.query("SELECT prospect_id FROM audits WHERE id=$1", [
+        snapshot.auditId,
+      ])
+    ).rows[0];
+    await advanceProspect(db, prospect_id, "PROPOSAL_READY");
   } finally {
     await browser.close();
   }
@@ -237,23 +244,27 @@ const worker = new Worker(
           "UPDATE audits SET status='REVIEW_REQUIRED',stage='REVIEW',completed_at=now() WHERE id=$1",
           [id],
         );
-        await c.query(
-          "UPDATE prospects SET status='REVIEW_REQUIRED' WHERE id=$1",
-          [run.prospect_id],
-        );
+        await advanceProspect(c, run.prospect_id, "REVIEW_REQUIRED");
         await c.query(
           "INSERT INTO events(audit_id,stage,message) VALUES($1,'REVIEW','Ready for your review.')",
           [id],
         );
       });
     } catch (e) {
-      const error = safeFailure(e);
+      // Cancelling closes the browser, so the first error is often about the browser instead.
+      const stopped = (
+        await db.query("SELECT cancelled FROM audits WHERE id=$1", [id])
+      ).rows[0]?.cancelled;
+      const error = safeFailure(
+        stopped ? new SafeError("CANCELLED", "You cancelled this audit.") : e,
+      );
       const cancel = error.code === "CANCELLED";
       const final = cancel || job.attemptsMade + 1 >= 3;
       await db.query(
         "UPDATE audits SET status=$2,error=$3,completed_at=CASE WHEN $4 THEN now() ELSE NULL END WHERE id=$1",
         [id, cancel ? "CANCELLED" : final ? "FAILED" : "QUEUED", error, final],
       );
+      if (final) await settleProspect(db, id);
       await db.query(
         "INSERT INTO events(audit_id,stage,message) VALUES($1,'FAILURE',$2)",
         [id, error.message],
@@ -304,6 +315,7 @@ async function reconcile() {
               },
             ],
           );
+          await settleProspect(db, r.id);
           continue;
         }
         await queue.add(
@@ -322,14 +334,15 @@ async function reconcile() {
             },
           ],
         );
+        await settleProspect(db, r.id);
       }
     }
     for (const r of (
       await db.query(
-        "SELECT report_id FROM artifacts WHERE status IN ('QUEUED','PROCESSING')",
+        "SELECT id,report_id FROM artifacts WHERE status IN ('QUEUED','PROCESSING')",
       )
     ).rows) {
-      const id = `pdf-${r.report_id}`;
+      const id = `pdf-${r.id}`;
       const job = await queue.getJob(id);
       if (!job)
         await queue.add("pdf", { reportId: r.report_id }, { jobId: id });
@@ -365,7 +378,8 @@ const server = createServer((req, res) => {
   }
   res.setHeader("Content-Type", "application/json");
   res.end(JSON.stringify({ status: "online", worker: workerId }));
-}).listen(3101, "0.0.0.0");
+  // Only this computer can ask, unless the setting says otherwise (Compose does).
+}).listen(3101, process.env.WORKER_HOST ?? "127.0.0.1");
 console.log("AuditCraft worker ready. Fixture-only network policy active.");
 async function stop() {
   clearInterval(interval);

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { transaction, settings } from "./index";
+import { db, transaction, settings, advanceProspect } from "./index";
 import { SafeError } from "../../core/src/security";
 import { score, type Evidence, type Finding } from "../../core/src/model";
 import {
@@ -91,7 +91,7 @@ export async function finalizeReport(
       prospect,
       auditId,
       auditVersion: a.version,
-      settings: { ...(await settings()), weights: a.config.weights },
+      settings: { ...(await settings(c)), weights: a.config.weights },
       summary: input.summary,
       findings,
       evidence,
@@ -114,14 +114,19 @@ export async function finalizeReport(
       [randomUUID(), id, outreachDraft(snapshot)],
     );
     await c.query("UPDATE audits SET status='COMPLETE' WHERE id=$1", [auditId]);
+    await advanceProspect(c, a.prospect_id, "REPORT_READY");
     await c.query(
-      "UPDATE prospects SET status='REPORT_READY',updated_at=now() WHERE id=$1",
-      [a.prospect_id],
-    );
-    await c.query(
-      "INSERT INTO events(audit_id,stage,message) VALUES($1,'REPORT','Immutable report finalized; PDF queued.')",
+      "INSERT INTO events(audit_id,stage,message) VALUES($1,'REPORT','Report saved. The PDF is being made.')",
       [auditId],
     );
     return { id, version };
   });
+}
+/** A new artifact ID gives the worker a new job, because the failed one keeps its own ID in the queue. */
+export async function retryPdf(reportId: string) {
+  const { rowCount } = await db.query(
+    "UPDATE artifacts SET id=$2,status='QUEUED',error=NULL WHERE report_id=$1 AND status='FAILED'",
+    [reportId, randomUUID()],
+  );
+  return { queued: Boolean(rowCount) };
 }

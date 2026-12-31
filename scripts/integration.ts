@@ -324,6 +324,23 @@ try {
   await new Promise((r) => setTimeout(r, 1500));
   assert.equal((await api("audits/" + rerun.id)).status, "CANCELLED");
   passed.push("cancelled job stops and retains records");
+  const midway = await api(
+    "audits",
+    "POST",
+    { ...input, businessName: "Fieldwork / cancelled midway", depth: 4 },
+    { "idempotency-key": randomUUID() },
+  );
+  const status = async () => (await api("audits/" + midway.id)).status;
+  for (let i = 0; i < 300 && (await status()) !== "CAPTURING"; i++)
+    await new Promise((r) => setTimeout(r, 100));
+  await request(`audits/${midway.id}/cancel`, "POST", {});
+  const seen = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    seen.add(await status());
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.deepEqual([...seen], ["CANCELLED"]);
+  passed.push("an audit cancelled midway stays cancelled");
   const retry = await api(
     "audits",
     "POST",

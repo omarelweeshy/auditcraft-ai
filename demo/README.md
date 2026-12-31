@@ -6,7 +6,7 @@ Visitors can inspect the actual recorded evidence, edit recommendations, approve
 
 ## Check your page
 
-`/check` runs real checks on page code that a visitor pastes or opens as a file. The rules are in `app/check/rules.ts` and use the same weights as the full app. Everything happens in the browser: scripts in the pasted page never run, and nothing is sent. The visitor picks the fixes, adds a price and saves a proposal as a PDF. It reads the code only, so it does not measure speed.
+`/check` runs real checks on page code that a visitor pastes or opens as a file. The rules are in `app/check/rules.ts`. They use the full app's scoring formula with other weights: security counts less and technical quality more, because page code does not show the server's security headers. Everything happens in the browser: scripts in the pasted page never run, and nothing is sent. The visitor picks the fixes, adds a price and saves a proposal as a PDF. It reads the code only, so it does not measure speed.
 
 ## Run and publish
 
